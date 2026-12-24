@@ -5,3 +5,6 @@ const TALLEST = Math.max(...Object.values(STATURES));
 
 export const stature = (id) => STATURES[id] ?? 1;
 export const standing = (id) => stature(id) / TALLEST; // 0..1, 1 for the tallest: how much of the room for a pet it takes
+
+// The rooms of Paw Home are small: there the difference shows, but nobody gets lost on a phone.
+export const inRoom = (id) => standing(id) ** 0.4;

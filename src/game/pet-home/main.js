@@ -13,6 +13,7 @@
 // opens it); it is never claimed by itself: the player taps it, and `openGift` is the one place that calls `claimGift`. Nothing here is exported: the page imports the module.
 import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { SHEETS } from '../pets/sheet.js';
+import { inRoom } from '../characters/stature.js';
 import { heart, sparkle } from '../dog.js';
 import { fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT, pointOn } from '../art.js';
 import {
@@ -451,12 +452,12 @@ function start() {
   // Where her paws must be for her mouth to reach the ball.
   const toBall = (l, b) => {
     const facing = b.x < ui.petX ? -1 : 1;
-    const m = mouthOffset(state.dog, 0, { stage: stage(state), facing, reduced }, l.pet.r);
+    const m = mouthOffset(state.dog, 0, { stage: stage(state), facing, reduced }, l.pet.r * inRoom(state.dog));
     return toFloor(ui.f, { x: b.x - m.x, y: l.pet.feetY });
   };
   const stepBall = (l, dt) => {
     if (!ui.ball || ui.ball.phase === 'held') return;
-    const m = mouthOffset(state.dog, ui.clock, { stage: stage(state), facing: beh.facing, reduced }, l.pet.r);
+    const m = mouthOffset(state.dog, ui.clock, { stage: stage(state), facing: beh.facing, reduced }, l.pet.r * inRoom(state.dog));
     const was = ui.ball.phase;
     ui.ball = stepFetch(ui.ball, dt, { box: ballBox(l), arrived: beh.state !== 'fetch' && beh.state !== 'follow', mouth: { x: ui.petX + m.x, y: ui.petY + m.y }, home: ballHome(l) });
     const b = ui.ball;
@@ -1019,12 +1020,12 @@ function start() {
     const at = guestAt();
     const hint = poseHint(guest.beh);
     const base = hint === 'walk' || hint === 'rest' || hint === 'beg' ? hint : 'idle';
-    const shadowW = l.pet.r * 0.95;
+    const shadowW = l.pet.r * inRoom(guest.dog) * 0.95;
     ctx.beginPath();
     ctx.ellipse(at.x, at.y + 2, shadowW, shadowW * 0.22, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(60,20,90,0.2)';
     ctx.fill();
-    drawPet(ctx, { dog: guest.dog, look: looks[guest.dog], pose: state.asleep ? base : guestPose(base), t: ui.clock + 1.7, stage: 'adulta', reduced, facing: guest.beh.facing, gaze: guest.beh.lookX, dpx: artScale }, at.x, at.y, l.pet.r);
+    drawPet(ctx, { dog: guest.dog, look: looks[guest.dog], pose: state.asleep ? base : guestPose(base), t: ui.clock + 1.7, stage: 'adulta', reduced, facing: guest.beh.facing, gaze: guest.beh.lookX, dpx: artScale }, at.x, at.y, l.pet.r * inRoom(guest.dog));
   };
   // Two dogs: the one further back is drawn first.
   const drawDogs = (l) => {
@@ -1108,7 +1109,7 @@ function start() {
     }
     const st = stage(state);
     const feet = ui.petY - ui.lift;
-    const shadowW = l.pet.r * 0.95 * stageScale(st);
+    const shadowW = l.pet.r * inRoom(state.dog) * 0.95 * stageScale(st);
     if (bath) drawPiece(ctx, 'tubBack', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed) drawPiece(ctx, 'bedBack', l.pet.r, l.pet.home, l.pet.feetY);
     if (ui.lift < 1) {
@@ -1117,7 +1118,7 @@ function start() {
       ctx.fillStyle = 'rgba(60,20,90,0.2)';
       ctx.fill();
     }
-    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: show ? show.t : ui.clock, stage: st, mood: m, reduced, facing: show ? 1 : beh?.facing, gaze: show ? 0 : beh?.lookX, inBed: bed, dpx: artScale }, ui.petX, feet, l.pet.r);
+    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: show ? show.t : ui.clock, stage: st, mood: m, reduced, facing: show ? 1 : beh?.facing, gaze: show ? 0 : beh?.lookX, inBed: bed, dpx: artScale }, ui.petX, feet, l.pet.r * inRoom(state.dog));
     if (bath) drawPiece(ctx, 'tubFront', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed && ui.lift > 0.2 * l.pet.r) drawPiece(ctx, 'bedFront', l.pet.r, l.pet.home, l.pet.feetY);
     const ring = scrubProgress > 0 ? scrubProgress : petProgress;
@@ -1459,12 +1460,12 @@ function start() {
       const l = currentLayout();
       const key = `${state.dog}|${Object.values(looks[state.dog] ?? {})}|${artReady(state.dog, looks[state.dog])?.src}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
-      if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
+      if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r * inRoom(state.dog), dpx: artScale }); // one sprite per frame
       else warmingRoom = warmSprites(ctx, l.pet.r, ui.hour); // then the rooms and the tub and bed pieces, one per frame
       if (guest) { // the visitor's sheet is asked for and its sprites baked only when there is a visit
         const key2 = `${guest.dog}|${Object.values(looks[guest.dog] ?? {})}|${artReady(guest.dog, looks[guest.dog])?.src}|${Math.round(l.pet.r)}`;
         if (key2 !== guestKey) { guestKey = key2; guestWarming = true; }
-        if (guestWarming && !warming) guestWarming = prewarmPet({ dog: guest.dog, look: looks[guest.dog], stage: 'adulta', r: l.pet.r, dpx: artScale });
+        if (guestWarming && !warming) guestWarming = prewarmPet({ dog: guest.dog, look: looks[guest.dog], stage: 'adulta', r: l.pet.r * inRoom(guest.dog), dpx: artScale });
       }
       const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}${ui.giftReady ? `. ${strings.gift.open}` : ''}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }

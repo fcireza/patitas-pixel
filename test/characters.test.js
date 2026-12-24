@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { characterBuilder } from '../src/game/characters/builder.js';
 import { createCharacterFactory } from '../src/game/characters/factory.js';
 import { characters } from '../src/game/characters/index.js';
-import { standing } from '../src/game/characters/stature.js';
+import { inRoom, standing } from '../src/game/characters/stature.js';
 import { lineUp } from '../design/covers/pattern.js';
 import { WINK_EVERY, WINK_FOR } from '../src/game/dog.js';
 import { pickLayout, FIT } from '../src/game/characters/pick.js';
@@ -127,6 +127,14 @@ test('to be chosen, Barbie and Lula are alike, Michi is a little smaller, Milo i
   const row = lineUp(characters.list({ role: 'player' }));
   const r = (id) => row.find((p) => p.id === id).r;
   assert.ok(r('barbie') < r('milo') && r('milo') < r('chapo'), 'on the covers too');
+});
+
+test('in the rooms of Paw Home the pets keep their order, and the smallest is still well seen', () => {
+  const sizes = ['michi', 'barbie', 'milo', 'chapo'].map(inRoom);
+  assert.deepEqual(sizes, [...sizes].sort((a, b) => a - b));
+  assert.equal(inRoom('lula'), inRoom('barbie'));
+  assert.equal(inRoom('chapo'), 1, 'he fills the height there is, as before');
+  assert.ok(inRoom('michi') > 0.75 && inRoom('barbie') < 0.9);
 });
 
 test('Barbie winks her left eye for a moment every few seconds, and nobody else does', () => {
