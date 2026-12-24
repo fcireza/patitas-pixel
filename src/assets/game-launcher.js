@@ -7,6 +7,7 @@ import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 const FADE_MS = 300;
+const POWER_MS = 12000; // how long the hint about the second press stays
 const IDLE_MS = 1000; // Safari has no requestIdleCallback
 const CONTROLS_MS = 8000; // the controls strip over a game steps aside after this long; the pause card has them too
 
@@ -24,10 +25,12 @@ function initPlayer(figure, win, players) {
   const slow = poster.querySelector('.poster-slow');
   const open = poster.querySelector('.poster-open');
   const bar = poster.querySelector('.poster-progress');
+  const power = figure.querySelector(':scope > .power-hint'); // the Archive's player waits for a second press, on its own button
   let state = 'idle';
   let slowTimer = 0;
   let giveUpTimer = 0;
   let fadeTimer = 0;
+  let powerTimer = 0;
   let started = false; // once started or stopped by hand, it never starts by itself again
   let takeFocus = false;
 
@@ -77,12 +80,19 @@ function initPlayer(figure, win, players) {
   };
   play.addEventListener('click', () => start(true));
 
+  const hidePower = () => { if (power) power.textContent = ''; };
+  // A player that got ready by itself keeps the hint until somebody presses inside it: the only sign is that the page loses the focus to it.
+  if (power) win.addEventListener('blur', () => { if (!takeFocus && win.document?.activeElement === iframe) hidePower(); });
   const ready = () => {
     if (state !== 'loading') return;
     send('loaded');
     const calm = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     fadeTimer = win.setTimeout(() => { poster.hidden = true; }, calm ? 0 : FADE_MS);
     if (takeFocus) iframe.focus();
+    if (power && !ownPlayer) {
+      power.textContent = power.dataset.text;
+      if (takeFocus) powerTimer = win.setTimeout(hidePower, POWER_MS);
+    }
   };
   // Our own players (data-fallback) load long before their game: they greet, get it ready, start it when told to and say
   // when it runs. If it cannot play, the Archive's player takes its place.
@@ -127,6 +137,8 @@ function initPlayer(figure, win, players) {
 
   const halt = () => {
     win.clearTimeout(fadeTimer);
+    win.clearTimeout(powerTimer);
+    hidePower();
     iframe.removeAttribute('src');
     frame = '';
     progress = 0;

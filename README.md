@@ -221,7 +221,7 @@ Pick screens, looks and names follow from the definition with no game change. A 
 registered in `index.js` with `characters.registerRenderer(species, fn, { requires })` (dogs draw in `dog.js`, creatures
 in `creatures.js`). Species `cat` (Michi) is drawn by `dog.js` with its own parts (ears `pointed`, tail `long`, face `tabby`). Chapó is a dog with ears `pointed`, face `masked` and a black `saddle` in his palette.
 
-**To be chosen** (the pick screen, the Wardrobe and the covers) a pet is as tall as `characters/stature.js` says, whatever its `scale`.
+**To be chosen** (the pick screen, the Wardrobe and the covers) a pet is as tall as `characters/stature.js` says, whatever its `scale`. The rooms of Paw Home use a softer version of it (`inRoom`), so Chapó fills the height and Michi is still well seen.
 
 **Scale rule.** `scale` is the size of the character both on screen and in play. Hitboxes scale with it: Rainbow Paws
 uses `DOG_RADIUS × scale` and the edge margin `DOG_EDGE_MARGIN × scale`; Cloud Glide uses `DOG_R × scale` and widens the
@@ -262,6 +262,11 @@ Ruffle to `ruffle/<version>/`. The catalog page shows it in a frame, and goes to
 arrive. The first player of a page gets its game ready while the visitor reads (not with data saving on or a slow network), and Play only starts it;
 the browser keeps the last 40 games (`src/assets/download.js`), and the poster shows the percent of a download in progress. Movies get no script access, no links and no other hosts. To add a game, list its Archive item and main movie, then try
 it: games made of several files may not work.
+
+### What the sources do not say
+
+`src/catalog/notes.js` corrects the platform of an item and puts a note over its player, by the id of the game. The Archive's own player waits for a press on its power
+button, so the page says it over the player: a few seconds after Play, or until somebody presses inside when it got ready by itself.
 
 ### Console games in our own EmulatorJS
 

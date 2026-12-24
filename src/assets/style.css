@@ -232,6 +232,10 @@ html.menu-open { overflow: hidden; }
    A viewport that can hold 640x480 gets at least that (the height left is then 480 or more); a smaller one gets a smaller box, never a sideways scroll. */
 .player iframe { grid-row: 2; grid-column: 1 / -1; display: block; box-sizing: border-box; width: min(100%, calc((var(--game-room) - 44px) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
 .player figcaption { grid-column: 1 / -1; }
+/* Over the bottom of the Archive's player, clear of its power button in the middle; a press goes through it. */
+.player .power-hint { grid-row: 2; grid-column: 1 / -1; align-self: end; justify-self: center; z-index: 1; max-width: calc(100% - 2rem); margin: 0 0 1rem; padding: 0.5rem 1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; pointer-events: none; }
+.player .power-hint:empty { display: none; }
+.game-note { max-width: 65ch; margin: 0 auto 1rem; padding: 0.75rem 1rem; border-radius: 12px; background: var(--surface); }
 body:has(.game-frame, .player) { max-width: none; }
 /* Phones held upright get a hint to turn the phone; it is gone from 640px wide up and in landscape. */
 .rotate-hint { margin: 0 0 0.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); font-size: 0.9rem; }

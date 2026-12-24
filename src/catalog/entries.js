@@ -8,6 +8,7 @@ import { normalize } from '../assets/filters.js'; // the same rule the home page
 import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
 import { flashSource, swfUrl } from './flash.js';
 import { consolesOf } from './consoles.js';
+import { NOTES } from './notes.js';
 import { cartridge, retroSource } from './retro.js';
 import { ARCHIVE_PRECONNECT, escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
@@ -62,11 +63,13 @@ function gamePage(game, t, prefix) {
 </div>
 </div>
 <iframe ${own ? `data-src="${up}${escapeHtml(own.src)}" data-fallback="${escapeHtml(p.embedUrl)}"` : `data-src="${escapeHtml(p.embedUrl)}"`} title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen sandbox="${SANDBOX}"></iframe>
+<p class="power-hint" role="status" data-text="${escapeHtml(t.powerHint)}"></p>
 ${stopControl(t)}
 ${fullscreenControls(t)}
 <figcaption>${escapeHtml(own ? own.note : fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)
     .join('\n');
+  const note = NOTES[game.id]?.note[t.lang];
   const hint = players ? `<p class="rotate-hint">${t.rotateHint}</p>\n` : '';
   const archived = game.archived.length
     ? `<h2>${t.archived}</h2><ul>${links(game.archived, (a) => `archive.org/details/${a.identifier}`)}</ul>`
@@ -77,7 +80,7 @@ ${fullscreenControls(t)}
 <h1>${escapeHtml(game.title)}</h1>
 ${favButton(t, game.id)}
 </div>
-${hint}${players}
+${note ? `<p class="game-note">${escapeHtml(note)}</p>\n` : ''}${hint}${players}
 <section class="about-game">
 ${details(game, t)}
 ${archived}
@@ -93,7 +96,8 @@ ${archived}
 const coverUrl = (game) => `https://archive.org/services/img/${game.play[0].identifier}`;
 
 // A playable item of data/games.json. Its cover is the Internet Archive thumbnail of its first playable item.
-function catalogGame(game) {
+function catalogGame(found) {
+  const game = { ...found, platforms: NOTES[found.id]?.platforms ?? found.platforms };
   return {
     kind: 'catalog',
     group: FAIRYTOPIA.test(game.title) ? 'fairytopia' : 'catalog',

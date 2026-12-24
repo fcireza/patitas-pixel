@@ -731,7 +731,7 @@ test('every catalog player figure has the fullscreen toggle and no controls over
     for (const figure of html.matchAll(/<figure class="player"[^>]*>([^]*?)<\/figure>/g)) {
       checked++;
       const lang = path.startsWith('en/') ? 'en' : 'es';
-      assert.match(figure[1], /<\/div>\s*<\/div>\s*<iframe [^>]*><\/iframe>\s*<button type="button" class="player-stop" hidden>[^]*?<\/button>\s*<button type="button" class="fs-toggle"/, path);
+      assert.match(figure[1], /<\/div>\s*<\/div>\s*<iframe [^>]*><\/iframe>\s*<p class="power-hint" role="status" data-text="[^"]+"><\/p>\s*<button type="button" class="player-stop" hidden>[^]*?<\/button>\s*<button type="button" class="fs-toggle"/, path);
       assert.ok(figure[1].includes(toggle(lang)), path);
       assert.doesNotMatch(figure[1], /game-controls|pause-toggle/, path);
       assert.ok(figure[1].includes(`<div class="fs-hint">${FS[lang].hint}</div>`), path);
@@ -838,4 +838,19 @@ test('the favicon is a standalone SVG that the build copies to dist', async () =
   assert.match(svg, /^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*viewBox="0 0 \d+ \d+"/);
   const build = await readFile(new URL('../scripts/build.js', import.meta.url), 'utf8');
   assert.ok(build.includes("'favicon.svg'"));
+});
+
+test('a note tells what an item is when its sources do not, and corrects its platform (Barbie Screen Styler)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { NOTES } = await import('../src/catalog/notes.js');
+  const { createCatalog } = await import('../src/catalog/facade.js');
+  const games = JSON.parse(await readFile(new URL('../data/games.json', import.meta.url), 'utf8'));
+  const files = new Map(createCatalog(games).files().map((f) => [f.path, f.html]));
+  for (const [id, { note }] of Object.entries(NOTES)) for (const [lang, prefix] of [['es', ''], ['en', 'en/']]) {
+    const html = files.get(`${prefix}games/${id}/index.html`);
+    assert.ok(html, `${id} is on the site`);
+    assert.ok(html.includes(`<p class="game-note">${note[lang]}</p>`), `${id} ${lang}`);
+  }
+  assert.match(files.get('index.html'), /data-id="barbie-screen-styler-cd-rom"[^>]* data-platforms="Windows"[^>]* data-consoles="pc"/);
+  assert.equal([...files.values()].filter((html) => html.includes('class="game-note"')).length, Object.keys(NOTES).length * 2);
 });
