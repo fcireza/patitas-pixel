@@ -66,3 +66,6 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - L11 (checked, two headless Chromes at 844x390 with touch, through the Tailscale address): invite, link, join, choose, start, the same race and the same results on both, rematch, and the
   other one going on when one closes the page. No page errors. Not checked: real phones, two networks, the share menu of a phone.
 - L12 (user, verbatim): "Hasta cuantos me deja compartir? Debería ser el equivalente a los carros". A race has four karts, so four people.
+- L13 (independent verification of d35688f..c04bdde): solo race, cup and time trial replay exactly as before (378 runs). Three defects to fix with T8: F1 the sound goes on when a live race
+  is hidden; F2 a guest who comes back in another tab before the host notices the dead connection is told "full" for good; F3 `level` from the other browser is not checked to be a string.
+  The native review did not finish (a reviewer gave no first output in 120 s): no result.
