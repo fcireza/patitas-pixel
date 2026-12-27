@@ -114,8 +114,9 @@ test('each game lists all the files its start needs, and only the kart game list
   }
 });
 
-test('the build keeps the MIT notice of the vendored three.js, the covers and the plain image names', async () => {
+test('the build keeps the MIT notices of three.js and PeerJS, the covers and the plain image names', async () => {
   assert.match(await script('game/vendor/three/LICENSE'), /MIT License[^]*three\.js authors/i);
+  assert.match(await script('game/vendor/peerjs/LICENSE'), /Michelle Bu and Eric Zhang[^]*MIT License/i);
   for (const cover of await readdir(new URL('../src/assets/covers/', import.meta.url))) assert.ok(files.includes(`covers/${cover}`), cover);
   for (const name of ['favicon.svg', 'logo-mark.svg']) assert.ok(files.includes(name), name);
 });

@@ -108,6 +108,7 @@ export async function build(dist) {
     ...covers.map((file) => [`covers/${file}`, `src/assets/covers/${file}`]),
     ...pets.map((file) => [`pets/${file}`, `src/assets/pets/${file}`]),
     ...licenses.map((file) => [`game/${file}`, `src/game/${file}`]),
+    ['game/vendor/peerjs/LICENSE', 'node_modules/peerjs/LICENSE'], // bundled from its package
   ]);
   for (const [path, source] of copies) {
     await mkdir(new URL('./', new URL(path, dist)), { recursive: true });

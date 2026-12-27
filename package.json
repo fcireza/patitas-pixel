@@ -21,6 +21,7 @@
     "@emulatorjs/core-mgba": "4.2.3",
     "@emulatorjs/emulatorjs": "4.2.3",
     "@ruffle-rs/ruffle": "0.8.0",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "peerjs": "1.5.5"
   }
 }
