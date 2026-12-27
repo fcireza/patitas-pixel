@@ -14,14 +14,37 @@ An invitation by link opens a room; both race at the same time with Coco and ano
   messages app to send the link. When two networks cannot be joined, the game says so.
 - **S7 The other games** show nothing new.
 
+## Design
+
+- **D1 Who runs the race.** The host runs the rules for the four karts. It sends snapshots 20 times a second and takes the wheel of the guest. The guest runs the same rules ahead
+  of the snapshots with its own wheel (prediction), so its kart answers at once, and eases into the corrections.
+- **D2 The state.** `state.friend` is `null` or `{ racerId, vehicleId }`; with it (mode `race` only) `startRace` makes the karts `player`, `friend`, `rival1` (Coco) and
+  `rival2` (another pet, neither of the two). `step(state, input, dt, friendInput)` drives the kart `friend` as a person (road help and guide like the player). The rivals measure
+  themselves against the mean progress of the two people. The race ends when both people are in, or when only one kart is left. A race with a friend keeps no best time or record.
+  `dropFriend(state)` hands the kart `friend` to the computer: from there the race is a usual one.
+  Everything on screen reads `karts[0]` with id `player` and `player: true` as "me", so the guest sees the race turned round: `viewOfFriend(state)` puts its kart first with the id
+  `player`, and the host's becomes `friend`, also in `owner` and `target` of the shells and bananas.
+- **D3 `src/game/kart-racer/live.js`** (pure, no DOM): `viewOfFriend(state)`; `pack(state, ack)` -> a small plain object, about 500-700 bytes of JSON, already turned round for the
+  guest; `unpack(base, message)` -> the state, or null when anything in it is not what it should be; `cleanInput(raw)` -> a safe `{ steer, throttle, brake, drift }`;
+  `cleanChoice(raw)` -> `{ racerId, vehicleId }` or null (only pets that can be chosen, only known cars); `createFollower(state)` -> the guest's side:
+  `frame(input, dt)` predicts and returns the state to draw, `outgoing()` -> the input message (`{ seq, uses, steer, throttle, brake, drift }`, `uses` counts the presses of the item
+  button so that a lost message loses none), `receive(message)` corrects and replays what the host has not seen yet, `alone()` -> the last state with the friend dropped, for when
+  the host leaves. `createLeader()` -> the host's side of the wheel: `receive(raw)` ignores old and broken messages, `take()` -> `{ input, ack }` once a frame, with `item: true`
+  once per press.
+- **D4 `src/game/kart-racer/room.js`** (no DOM; the PeerJS class, the clock and the timers are injected): the connection. A reliable channel for the room, and one unordered
+  without retries for the race.
+- **D5 `src/game/kart-racer/room-card.js`**: the card of the room, HTML over the canvas like the pause card, with the button that shares the link.
+- **D6 The game** (`main.js`): a button "Invitar" at the top left of the select screen, always there (L8). The room stays open while the host changes pet, car, track or level.
+
 ## Tasks
 
-- [x] T1 (S4) The gift goes on to the page that was asked for. Route: inline
-- [ ] T2 (S6) Measure a real connection between two homes with the test page. Blocked: the owner's two phones, and leave to put the page on the site
+- [x] T1 (S4) The gift goes on to the page that was asked for. Route: inline. Commit 8aedd50
+- [ ] T2 (S6) Measure a real connection between two homes. No longer blocks T4-T6 (L8). Blocked: the owner's two phones, and leave to publish
 - [ ] T3 (S6) A relay for the networks that cannot be joined. Blocked: T2, and an account of the owner (Cloudflare or another)
-- [ ] T4 (S5) Two human karts in the rules: input per kart, snapshots, who hosts. Blocked: T2
-- [ ] T5 (S2, S3, S5, S6) Room, invitation, race, rematch. Blocked: T4
-- [ ] T6 Two browsers and two phones. Blocked: T5
+- [ ] T4 (S5, S6; D1-D3) Two people in the rules, snapshots and prediction: `logic.js`, `live.js`. Route: worker
+- [ ] T5 (S2, S3, S6; D4, D5) Room, link and card: `room.js`, `room-card.js`, their strings and style. Route: worker, beside T4
+- [ ] T6 (S2, S3, S5-S7; D6) The game joins them: invite button, taken pet, start, results, rematch, leaving; README. Route: inline
+- [ ] T7 Two browsers through the Tailscale address; two phones when the owner can. Route: inline
 
 ## Log
 
@@ -30,3 +53,5 @@ An invitation by link opens a room; both race at the same time with Coco and ano
   messages a second: 1-2 ms, none lost, direct. A slim snapshot of the race is about 500 bytes, 0.08 Mbps at 20 a second.
 - L6 (measured): the free relays of PeerJS (`eu-0`/`us-0.turn.peerjs.com`) no longer resolve, so two networks that need a relay do not connect without T3.
 - L7 (idea for T4): the host runs the race and sends snapshots; the guest sends its input and draws a little behind.
+- L8 (user, verbatim): "Adentro del juego debe aparecer el botón d ecompartir link". So T4-T6 go ahead before the test between two homes.
+- L9 (measured): two headless Chromes through the Tailscale address of the Mac connect directly, 2 ms, none lost.
