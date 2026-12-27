@@ -10,7 +10,7 @@ import { flashSource, swfUrl } from './flash.js';
 import { consolesOf } from './consoles.js';
 import { NOTES } from './notes.js';
 import { cartridge, retroSource } from './retro.js';
-import { ARCHIVE_PRECONNECT, escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
+import { ARCHIVE_PRECONNECT, CSP, LIVE_CSP, escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
 
 // The user's star franchise: its own group, above the rest of the catalog (S7).
@@ -155,7 +155,7 @@ ${fullscreenControls(t)}
 </section>
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: `${title} — ${t.siteTitle}`, description: fill(t.playDescription, { title, line }), path: dir, root, switchHref, body });
+  return page({ t, title: `${title} — ${t.siteTitle}`, description: fill(t.playDescription, { title, line }), path: dir, root, switchHref, body, csp: slug === 'kart-racer' ? LIVE_CSP : CSP });
 }
 
 // An original browser game at `dir`. `slug` makes its favorite id (original:<slug>), its cover (covers/<slug>.webp) and its

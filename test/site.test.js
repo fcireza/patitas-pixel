@@ -306,7 +306,7 @@ test('every original game has a Spanish and an English page with the shared shel
       assert.ok(html, `${path} missing`);
       const root = prefix ? '../../../' : '../../';
       assert.match(html, new RegExp(`<html lang="${lang}">`));
-      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src 'self' https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
+      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src 'self' https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org[";]/);
       assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}gift-gate.js" data-hash="${GIFT_KEY_HASH}" data-gift="${root}regalo/">`, `<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`]);
       assert.match(html, new RegExp(`<div class="game-frame" id="game" data-strings="[^"]*" data-game-module="${root}game/${slug}/main.js"${['pet-home', 'kart-racer'].includes(slug) ? ` data-art="${root}pets/barbie.webp"` : ''}>`));
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
@@ -346,9 +346,9 @@ const listOf = (html) => groupsOf(html).flatMap((g) => g.cards);
 const multi = { ...racer, id: 'barbie-two-players', title: 'Barbie Two Players', play: [{ ...racer.play[0], identifier: 'first_item' }, { ...racer.play[0], identifier: 'second_item' }] };
 const siteWithMulti = () => new Map(renderSite([archivedOnly, racer, playable, multi]).map((f) => [f.path, f.html]));
 
-test('the CSP is exactly our own and the Internet Archive frames plus archive.org images, on every page', () => {
+test('the CSP is exactly our own and the Internet Archive frames plus archive.org images, on every page; only the karts also reach the service that joins two browsers', () => {
   for (const [path, html] of site()) {
-    assert.ok(html.includes(`<meta http-equiv="Content-Security-Policy" content="${CSP_VALUE}">`), path);
+    assert.ok(html.includes(`<meta http-equiv="Content-Security-Policy" content="${CSP_VALUE}${path.includes('play/kart-racer/') ? "; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com" : ''}">`), path);
   }
 });
 

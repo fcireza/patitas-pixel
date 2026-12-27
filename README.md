@@ -93,7 +93,7 @@ slow network, only the latter, and opening the page downloads none of them.
 
 ## Original games
 
-Nine original games star Barbie, Lula, Milo, Michi and Chapó (in Dream Karts they are the racers, drawn in 3D as sprites with their wardrobe look). Eight are drawn with canvas code (logical 960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
+Nine original games star Barbie, Lula, Milo, Michi and Chapó (in Dream Karts they are the racers, drawn in 3D as sprites with their wardrobe look). Eight are drawn with canvas code (logical 960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`) and can join two browsers for a live race. Each has a
 Spanish page and an English page under `en/`.
 
 | Game | Page |
@@ -127,6 +127,12 @@ six vehicle types, on nine tracks (Meadow, Beach, Night, Snow, Candy, Rainbow, D
 - Items: `ODDS` in `logic.js` lists the nine powers with their odds for the leader and for the last kart; `useItem` applies
   them, `canUse` holds back paint and the winged shell while nobody is ahead, and `FIRE` in `aiInput` says when a rival uses each.
   To add one, give it odds, an effect, a rival rule, an icon in `hud.js`, a sound in `audio.js` and a name in `strings.js`.
+- **A race with somebody else**: "Invitar" on the select screen opens a room and shares a link (`#carrera=<code>`); the other person opens it on
+  another device, chooses a pet and a car, and both race live with Coco and another pet. No pause, no records; the rematch needs no other link. Who leaves, or says nothing for four
+  seconds, goes on as a kart of the computer. `session.js` is the conversation (room, start, end, rematch), `live.js` the synchronisation (the host runs the
+  rules and sends 20 snapshots a second; the guest runs the same rules ahead of them), `room.js` the connection and `room-card.js` the card.
+  The browsers talk directly (WebRTC, so each one learns the IP address of the other) and find each other through the free service of [PeerJS](https://peerjs.com/) (`0.peerjs.com`, the only
+  page of the site whose CSP allows it; loaded only by who invites or is invited). There is no relay: some pairs of networks cannot connect, and the game says so.
 - `roadHelp` in `logic.js` turns a player who is on the grass and not steering gently back to the road; it stops as soon as they steer.
 - `tracks.js`: a track is data (control points, width, look, scenery kind) plus optional boost `pads`, `grip` and drift
   `charge`; its colours and light are in `THEMES` in `world.js` and its plants and buildings in `scenery.js`.

@@ -6,7 +6,7 @@ import { formatTime, driftLevel, timesOf, LAPS } from './logic.js';
 import { TRACKS, trackById } from './tracks.js';
 import { racers } from './racers.js';
 import { vehicles } from './vehicles.js';
-import { RESULT, STEPS, TRIAL_RESULT, boxesOf } from './select.js';
+import { INVITE, RESULT, STEPS, TRIAL_RESULT, boxesOf } from './select.js';
 import { CUPS, RACES, cupById, cupOf } from './cups.js';
 
 const W = 960;
@@ -394,16 +394,21 @@ function cupCard(ctx, cards, cup, { on, lg, medal }) {
   selectFrame(ctx, b, on);
 }
 
-// view: { step (a place in STEPS), strings, lg, portrait, medals }. The first step only paints its back: the shared picker shows the pets over it.
-export function drawSelect(ctx, s, { step, strings, lg, portrait, medals }) {
+// view: { step (a place in STEPS), strings, lg, portrait, medals, room }. room: null, or { people, guest, taken: the pet the other person has }. The first step only paints its back: the shared picker shows the pets over it.
+export function drawSelect(ctx, s, { step, strings, lg, portrait, medals, room }) {
   const kind = STEPS[step];
   const boxes = boxesOf(kind);
   baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
   drawTitle(ctx, [strings.pickRacer, strings.pickVehicle, s.mode === 'cup' ? strings.pickCup : strings.pickTrack][step], W / 2, 38, 40, { maxWidth: 520 });
+  drawButton(ctx, INVITE.x, INVITE.y, INVITE.w, INVITE.h, room ? `${strings.room} · ${room.people}/2` : strings.invite, { color: '#1f8a3c', size: 24 });
   const driver = racers.get(s.racerId);
-  const chosen = [driver.name[lg], vehicles.get(s.vehicleId).name[lg], ''];
-  stepBar(ctx, boxes.steps, step, [strings.racer, strings.vehicle, strings.track].map((label, i) => (i < step ? chosen[i] : label)));
-  if (kind === 'racer') { drawHint(ctx, strings.racerHint, W / 2, 492, { size: 18 }); return; }
+  const chosen = [driver.name[lg], vehicles.get(s.vehicleId).name[lg], room?.guest ? trackById(s.trackId).name[lg] : ''];
+  stepBar(ctx, boxes.steps, step, [strings.racer, strings.vehicle, strings.track].map((label, i) => (i < step ? chosen[i] : i > step && chosen[2] && i === 2 ? chosen[2] : label)));
+  if (kind === 'racer') {
+    const taken = room?.taken === s.racerId;
+    drawHint(ctx, taken ? strings.taken.replace('{pet}', driver.name[lg]) : strings.racerHint, W / 2, 492, { size: taken ? 22 : 18 });
+    return;
+  }
   if (kind === 'vehicle') vehicles.list().forEach((v, i) => vehicleCard(ctx, boxes.cards[i], v, { on: v.id === s.vehicleId, name: v.name[lg], art: portrait(v.model.shape, v.model.body, driver.palette.main) }));
   else {
     const cup = s.mode === 'cup';
@@ -413,8 +418,8 @@ export function drawSelect(ctx, s, { step, strings, lg, portrait, medals }) {
   const button = (b, label, color, size) => drawButton(ctx, b.x, b.y, b.w, b.h, label, { color, size });
   button(boxes.back, `◀ ${strings.back}`, '#5b3fc4', 22);
   if (boxes.level) button(boxes.level, strings.levels[s.level], { easy: '#1f8a3c', normal: '#a85a00', hard: '#b3261e' }[s.level], 25);
-  if (boxes.mode) button(boxes.mode, strings.modes[s.mode], '#1272c4', 25);
-  button(boxes.next, kind === 'track' ? `${strings.go}  ▶` : `${strings.next}  ▶`, '#d11a80', kind === 'track' ? 32 : 28);
+  if (boxes.mode && !room) button(boxes.mode, strings.modes[s.mode], '#1272c4', 25);
+  button(boxes.next, room && (kind === 'track' || room.guest) ? `${strings.toRoom}  ▶` : kind === 'track' ? `${strings.go}  ▶` : `${strings.next}  ▶`, '#d11a80', kind === 'track' && !room ? 32 : 28);
 }
 
 // ---- Race HUD ----
@@ -634,8 +639,8 @@ function drawDanger(ctx, strings, time, reduced) {
   fitLabel(ctx, strings.danger, W / 2 + 22, y + 25, 24, '#ffffff', { maxWidth: 150, weight: 900 });
 }
 
-// view: { strings, touch, layout, floor, best, usable, time, reduced }
-export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, time, reduced }) {
+// view: { strings, touch, layout, floor, best, usable, time, reduced, note (a line about the other person, or empty) }
+export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, time, reduced, note }) {
   const r = s.race;
   const me = r.karts[0];
   if (me.paint > 0) drawPaint(ctx, me.paint);
@@ -662,6 +667,7 @@ export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, t
   drawEffects(ctx, me);
   if (r.shells.some((sh) => sh.kind === 'winged' && sh.target === 'player')) drawDanger(ctx, strings, time, reduced);
   drawCountdown(ctx, strings, r);
+  if (note) drawHint(ctx, note, W / 2, 180, { size: 24 });
 }
 
 export function drawMute(ctx, b, muted) {
@@ -709,8 +715,8 @@ function drawBadge(ctx, strings, x, y) {
   fitLabel(ctx, strings.newRecord, x, y + 1, 25, INK, { maxWidth: 178, weight: 900, font: DISPLAY_FONT });
 }
 
-// view: { strings, lg, looks, time, reduced, rows (the table: of the race, or of the cup when it is over), flags, bestAtStart }
-export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced, rows, flags, bestAtStart }) {
+// view: { strings, lg, looks, time, reduced, rows (the table: of the race, or of the cup when it is over), flags, bestAtStart, room }
+export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced, rows, flags, bestAtStart, room }) {
   const r = s.race;
   baker.draw(ctx, `results:${s.mode}`, 0, 0, W, H, (g) => {
     g.fillStyle = vertical(g, 0, H, [[0, 'rgba(52,20,104,0.9)'], [1, 'rgba(120,24,104,0.82)']]);
@@ -783,7 +789,7 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
     if (flags.newRecord) drawBadge(ctx, strings, W / 2, 440);
   }
   const at = s.mode === 'trial' ? TRIAL_RESULT : RESULT;
-  const main = !cup ? strings.again : cup.done ? strings.otherCup : cup.race === RACES - 1 ? strings.seeCup : strings.nextRace;
+  const main = room ? strings.rematch : !cup ? strings.again : cup.done ? strings.otherCup : cup.race === RACES - 1 ? strings.seeCup : strings.nextRace;
   if (!cup?.done) drawButton(ctx, at.choose.x, at.choose.y, at.choose.w, at.choose.h, strings.chooseAgain, { color: '#5b3fc4', size: 24 });
   drawButton(ctx, at.again.x, at.again.y, at.again.w, at.again.h, `${main}  ▶`, { color: '#d11a80', size: 27 });
 }

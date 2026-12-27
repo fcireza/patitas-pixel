@@ -129,3 +129,25 @@ test('a game with sound offers it on the pause card: the request toggles it, kee
   assert.equal(state.paused, true);
   assert.deepEqual(container.sent.at(-1).detail, { paused: true, actions: ['sound'], muted: true });
 });
+
+test('over a game that goes on the card says so, offers no restart and does not open by itself', () => {
+  let paused = false;
+  let running = 'The race goes on';
+  let restarts = 0;
+  const { container, doc, binding } = (() => {
+    const c = target();
+    const d = { ...target(), visibilityState: 'visible' };
+    return { container: c, doc: d, binding: bindPause({ container: c, doc: d, isPaused: () => paused, pause: () => { paused = true; }, resume: () => { paused = false; }, restart: () => { restarts += 1; }, menu: () => {}, running: () => running }) };
+  })();
+  doc.visibilityState = 'hidden';
+  doc.dispatchEvent({ type: 'visibilitychange' });
+  assert.equal(paused, false);
+  paused = true;
+  binding.sync();
+  assert.deepEqual(container.sent.at(-1).detail, { paused: true, actions: ['menu'], title: 'The race goes on' });
+  container.dispatchEvent({ type: PAUSE_REQUEST, detail: 'restart' });
+  assert.equal(restarts, 0);
+  running = null;
+  binding.sync();
+  assert.deepEqual(container.sent.at(-1).detail, { paused: true, actions: ['restart', 'menu'] });
+});

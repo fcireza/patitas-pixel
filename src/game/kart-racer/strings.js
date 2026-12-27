@@ -3,8 +3,8 @@
 export const es = {
   title: 'Karts de Ensueño',
   card: 'Juego original · carreras de karts en 3D · en el navegador',
-  howTo: 'Elegí primero a Barbie, Lula, Milo, Michi o Chapó, después uno de seis autos y por último una de nueve pistas, y corré tres vueltas en 3D contra tres rivales. Pasá por las cajas para conseguir uno de nueve poderes: turbo, triple turbo, caparazón, caparazón alado (busca al primero), cáscara, burbuja (frena un golpe), estrella (nadie te toca), rayo (achica a los demás) y pintura (tapa la vista a los de adelante). En Nevada, Dulces, Arcoíris, Desierto, Volcán y Fondo del mar, las flechas del piso dan turbo. También podés correr solo contra el reloj.',
-  controls: 'Controles: ←/→ o A/D doblan, ↑ o W aceleran, ↓ o S frenan, Espacio usa el ítem, Shift o X derrapan (soltá para un mini-turbo), N silencia. P o Esc pausan.',
+  howTo: 'Elegí primero a Barbie, Lula, Milo, Michi o Chapó, después uno de seis autos y por último una de nueve pistas, y corré tres vueltas en 3D contra tres rivales. Pasá por las cajas para conseguir uno de nueve poderes: turbo, triple turbo, caparazón, caparazón alado (busca al primero), cáscara, burbuja (frena un golpe), estrella (nadie te toca), rayo (achica a los demás) y pintura (tapa la vista a los de adelante). En Nevada, Dulces, Arcoíris, Desierto, Volcán y Fondo del mar, las flechas del piso dan turbo. También podés correr solo contra el reloj. Para correr con alguien que está en otro dispositivo, tocá Invitar y mandale el enlace: corren los dos en vivo, con Coco y otra mascota.',
+  controls: 'Controles: ←/→ o A/D doblan, ↑ o W aceleran, ↓ o S frenan, Espacio usa el ítem, Shift o X derrapan (soltá para un mini-turbo), I invita, N silencia. P o Esc pausan.',
   controlsTouch: 'Controles: el kart acelera solo; tocá el lado izquierdo o derecho para doblar, mantené Derrape para derrapar (soltá para un mini-turbo), Freno para frenar y tocá el botón de ítem para usarlo.',
   canvasLabel: 'Juego Karts de Ensueño',
   game: {
@@ -53,14 +53,22 @@ export const es = {
     newRecord: '¡Nuevo récord!',
     standingsTitle: 'Posiciones',
     podiumTitle: 'Podio',
+    invite: 'Invitar',
+    room: 'Sala',
+    toRoom: 'A la sala',
+    rematch: 'Otra carrera',
+    taken: '{pet} ya corre con la otra persona. Elegí otra mascota.',
+    waitFriend: '¡Llegaste! La otra persona sigue corriendo…',
+    friendLeft: 'La otra persona se fue. ¡Terminá la carrera!',
+    noPause: 'La carrera sigue',
   },
 };
 
 export const en = {
   title: 'Dream Karts',
   card: 'Original game · 3D kart racing · in the browser',
-  howTo: 'First pick Barbie, Lula, Milo, Michi or Chapó, then one of six cars and last one of nine tracks, and race three laps in 3D against three rivals. Drive through the boxes to get one of nine powers: turbo, triple turbo, shell, winged shell (hunts the leader), banana peel, bubble (stops one hit), star (nobody can touch you), bolt (shrinks everybody else) and paint (blinds the karts ahead). In Snow, Candy, Rainbow, Desert, Volcano and Under the sea the arrows on the road give a boost. You can also race alone against the clock.',
-  controls: 'Controls: ←/→ or A/D steer, ↑ or W accelerate, ↓ or S brake, Space uses the item, Shift or X drift (release for a mini-turbo), N mutes. P or Esc pauses.',
+  howTo: 'First pick Barbie, Lula, Milo, Michi or Chapó, then one of six cars and last one of nine tracks, and race three laps in 3D against three rivals. Drive through the boxes to get one of nine powers: turbo, triple turbo, shell, winged shell (hunts the leader), banana peel, bubble (stops one hit), star (nobody can touch you), bolt (shrinks everybody else) and paint (blinds the karts ahead). In Snow, Candy, Rainbow, Desert, Volcano and Under the sea the arrows on the road give a boost. You can also race alone against the clock. To race with somebody on another device, tap Invite and send them the link: you both race live, with Coco and another pet.',
+  controls: 'Controls: ←/→ or A/D steer, ↑ or W accelerate, ↓ or S brake, Space uses the item, Shift or X drift (release for a mini-turbo), I invites, N mutes. P or Esc pauses.',
   controlsTouch: 'Controls: the kart accelerates by itself; touch the left or right side to steer, hold Drift to drift (release for a mini-turbo), hold Brake to brake and tap the item button to use it.',
   canvasLabel: 'Dream Karts game',
   game: {
@@ -109,5 +117,13 @@ export const en = {
     newRecord: 'New record!',
     standingsTitle: 'Standings',
     podiumTitle: 'Podium',
+    invite: 'Invite',
+    room: 'Room',
+    toRoom: 'To the room',
+    rematch: 'Another race',
+    taken: '{pet} already races with the other person. Choose another pet.',
+    waitFriend: 'You are in! The other person is still racing…',
+    friendLeft: 'The other person left. Finish the race!',
+    noPause: 'The race goes on',
   },
 };

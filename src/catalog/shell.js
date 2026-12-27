@@ -4,6 +4,8 @@
 import { giftGate } from './gate.js';
 
 export const CSP = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
+// Dream Karts also asks the PeerJS service to find the browser of the other person (src/game/kart-racer/room.js).
+export const LIVE_CSP = `${CSP}; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com`;
 
 // Where the site is published. The language alternates in the head need absolute URLs; every other link is relative.
 // The pages with our own players fetch their games from here.
@@ -121,13 +123,13 @@ ${facets ? filterControls(t, facets) : ''}<div class="theme-group" role="group" 
 }
 
 // `path` is the page's path in Spanish, seen from the site root ('' for the home page); the English one is the same under en/.
-export function page({ t, title, description, path, root, switchHref, body, script, module, facets, head = '' }) {
+export function page({ t, title, description, path, root, switchHref, body, script, module, facets, head = '', csp = CSP }) {
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="alternate" hreflang="es" href="${SITE_URL}${escapeHtml(path)}">

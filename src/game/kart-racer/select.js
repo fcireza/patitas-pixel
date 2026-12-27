@@ -5,6 +5,7 @@
 //   STEPS -> the steps in order. BAND -> { top, bottom } of the free band.
 //   boxesOf(step) -> { steps, cards, back, next, mode, level }: what the step shows (null: not there).
 //   hitSelect(step, point) -> { kind: 'step' | 'card' | 'back' | 'next' | 'mode' | 'level', i } or null.
+//   INVITE -> the button of the race with somebody else, on every step.
 //   RESULT -> { again, choose }: the buttons of the results.
 //   moveCard(i, key, count) -> the card reached from card i of `count` with an arrow key: left and right go through all of them, up and down change the row.
 export const STEPS = ['racer', 'vehicle', 'track'];
@@ -25,6 +26,7 @@ const back = { x: 60, y: 446, w: 150, h: 62 };
 const next = { x: 660, y: 446, w: 240, h: 62 };
 const level = { x: 220, y: 446, w: 210, h: 62 };
 const mode = { x: 440, y: 446, w: 210, h: 62 };
+export const INVITE = { x: 16, y: 10, w: 182, h: 50 };
 export const RESULT = { choose: { x: 40, y: 448, w: 210, h: 58 }, again: { x: 264, y: 448, w: 316, h: 58 } };
 // The results of a race against the clock have their panel in the middle, so the buttons go at the sides.
 export const TRIAL_RESULT = { choose: { x: 40, y: 448, w: 210, h: 58 }, again: { x: 660, y: 448, w: 260, h: 58 } };

@@ -41,10 +41,10 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - [x] T1 (S4) The gift goes on to the page that was asked for. Route: inline. Commit 8aedd50
 - [ ] T2 (S6) Measure a real connection between two homes. No longer blocks T4-T6 (L8). Blocked: the owner's two phones, and leave to publish
 - [ ] T3 (S6) A relay for the networks that cannot be joined. Blocked: T2, and an account of the owner (Cloudflare or another)
-- [ ] T4 (S5, S6; D1-D3) Two people in the rules, snapshots and prediction: `logic.js`, `live.js`. Route: worker
-- [ ] T5 (S2, S3, S6; D4, D5) Room, link and card: `room.js`, `room-card.js`, their strings and style. Route: worker, beside T4
-- [ ] T6 (S2, S3, S5-S7; D6) The game joins them: invite button, taken pet, start, results, rematch, leaving; README. Route: inline
-- [ ] T7 Two browsers through the Tailscale address; two phones when the owner can. Route: inline
+- [x] T4 (S5, S6; D1-D3) Two people in the rules, snapshots and prediction: `logic.js`, `live.js`. Route: worker. Commit 8a54ef7
+- [x] T5 (S2, S3, S6; D4, D5) Room, link and card: `room.js`, `room-card.js`, their strings and style. Route: worker, beside T4
+- [x] T6 (S2, S3, S5-S7; D6) The game joins them: invite button, taken pet, start, results, rematch, leaving; README. Route: inline
+- [x] T7 Two browsers through the Tailscale address. Route: inline. Two phones: with T2
 
 ## Log
 
@@ -55,3 +55,6 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - L7 (idea for T4): the host runs the race and sends snapshots; the guest sends its input and draws a little behind.
 - L8 (user, verbatim): "Adentro del juego debe aparecer el botón d ecompartir link". So T4-T6 go ahead before the test between two homes.
 - L9 (measured): two headless Chromes through the Tailscale address of the Mac connect directly, 2 ms, none lost.
+- L10 (found in the browser): the CSP of the site blocked the PeerJS service; the page of the karts alone now allows `0.peerjs.com`.
+- L11 (checked, two headless Chromes at 844x390 with touch, through the Tailscale address): invite, link, join, choose, start, the same race and the same results on both, rematch, and the
+  other one going on when one closes the page. No page errors. Not checked: real phones, two networks, the share menu of a phone.

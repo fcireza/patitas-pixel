@@ -13,20 +13,22 @@ export function nextPauseAction(request, paused) {
   return null;
 }
 
+// `running()` gives a title while the card opens over a game that goes on (a race with somebody else): it says so and offers no restart.
 // The game keeps its own pause state; call `sync()` after any change of it (P, Esc, ...).
-export function bindPause({ container, isPaused, pause, resume, restart, menu, sound, autoPause = true, doc = document }) {
+export function bindPause({ container, isPaused, pause, resume, restart, menu, sound, running = () => null, autoPause = true, doc = document }) {
   const actions = [restart && 'restart', menu && 'menu', sound && 'sound'].filter(Boolean);
-  const sync = () => container.dispatchEvent(new CustomEvent(PAUSE_STATE, { detail: { paused: isPaused(), actions, ...(sound && { muted: sound.muted() }) } }));
+  const offered = () => (running() ? actions.filter((action) => action !== 'restart') : actions);
+  const sync = () => container.dispatchEvent(new CustomEvent(PAUSE_STATE, { detail: { paused: isPaused(), actions: offered(), ...(running() && { title: running() }), ...(sound && { muted: sound.muted() }) } }));
   const onRequest = (event) => {
     const action = nextPauseAction(event.detail, isPaused());
     if (action === 'pause') pause();
     else if (action === 'resume') resume();
-    else if (action === 'restart' && restart) { restart(); sync(); }
+    else if (action === 'restart' && offered().includes('restart')) { restart(); sync(); }
     else if (action === 'menu' && menu) { menu(); sync(); }
     else if (action === 'sound' && sound) { sound.toggle(); sync(); }
   };
   const onVisibility = () => {
-    if (doc.visibilityState === 'hidden' && !isPaused()) pause();
+    if (doc.visibilityState === 'hidden' && !isPaused() && !running()) pause();
   };
   container.addEventListener(PAUSE_REQUEST, onRequest);
   if (autoPause) doc.addEventListener('visibilitychange', onVisibility);

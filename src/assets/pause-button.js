@@ -9,6 +9,8 @@ export function initPauseButton(doc) {
   for (const button of doc.querySelectorAll('.pause-toggle')) {
     const frame = button.parentElement;
     const card = frame.querySelector('.pause-card');
+    const title = card?.querySelector('.card-title');
+    const usual = title?.textContent;
     const ask = (detail) => frame.dispatchEvent(new CustomEvent(PAUSE_REQUEST, { detail }));
     button.addEventListener('click', () => ask('toggle'));
     card?.addEventListener('click', (event) => {
@@ -31,6 +33,7 @@ export function initPauseButton(doc) {
       if (sound) sound.textContent = event.detail?.muted ? sound.dataset.off : sound.dataset.on;
       if (!card || card.hidden === !paused) return;
       for (const el of card.querySelectorAll('[data-action]')) el.hidden = el.dataset.action !== 'resume' && !event.detail.actions?.includes(el.dataset.action);
+      if (title) title.textContent = event.detail.title ?? usual;
       card.hidden = !paused;
       (paused ? card.querySelector('[data-action="resume"]') : frame.querySelector('canvas'))?.focus({ preventScroll: true });
     });
