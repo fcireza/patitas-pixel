@@ -13,6 +13,8 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - **S6 Broken links.** Who leaves or loses the connection goes on as a kart of the computer, and the other one finishes. The room survives going to the
   messages app to send the link. When two networks cannot be joined, the game says so.
 - **S7 The other games** show nothing new.
+- **S8 As many people as karts** (L12): the same link lets in up to 3 people, 4 with the host, the karts of a race. Where S2-S6 say "the other person", it is each of them. The computer
+  drives the karts without a person. No two people have the same pet. A fifth one is told that the race is full.
 
 ## Design
 
@@ -35,6 +37,10 @@ An invitation by link opens a room; both race at the same time with Coco and ano
   without retries for the race.
 - **D5 `src/game/kart-racer/room-card.js`**: the card of the room, HTML over the canvas like the pause card, with the button that shares the link.
 - **D6 The game** (`main.js`): a button "Invitar" at the top left of the select screen, always there (L8). The room stays open while the host changes pet, car, track or level.
+- **D7 More than two** (S8; replaces "the guest" and "the friend" in D2-D5). `state.friends` is a list of 0 to 3 choices; the karts are `player`, `friend1`..`friend3`, then rivals up to four
+  (Coco first). Every guest talks only to the host, on its own connection; the host keeps a wheel per guest and sends each one the race seen from its kart, with everybody's wheel. The race ends when all the people
+  are in, or when one kart is left. A guest who leaves becomes a kart of the computer for everybody and the rest go on together; without the host, each guest goes on
+  alone. The card lists everybody with who is ready; the host can start with at least one guest in and all of them ready.
 
 ## Tasks
 
@@ -45,6 +51,7 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - [x] T5 (S2, S3, S6; D4, D5) Room, link and card: `room.js`, `room-card.js`, their strings and style. Route: worker, beside T4
 - [x] T6 (S2, S3, S5-S7; D6) The game joins them: invite button, taken pet, start, results, rematch, leaving; README. Route: inline
 - [x] T7 Two browsers through the Tailscale address. Route: inline. Two phones: with T2
+- [ ] T8 (S8; D7) Up to four people: rules, snapshots, room, card, session. After the verification of T4-T7. Route: worker, then inline check with four browsers
 
 ## Log
 
@@ -58,3 +65,4 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - L10 (found in the browser): the CSP of the site blocked the PeerJS service; the page of the karts alone now allows `0.peerjs.com`.
 - L11 (checked, two headless Chromes at 844x390 with touch, through the Tailscale address): invite, link, join, choose, start, the same race and the same results on both, rematch, and the
   other one going on when one closes the page. No page errors. Not checked: real phones, two networks, the share menu of a phone.
+- L12 (user, verbatim): "Hasta cuantos me deja compartir? Debería ser el equivalente a los carros". A race has four karts, so four people.
