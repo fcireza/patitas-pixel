@@ -317,8 +317,8 @@ test('a ready the host ignored during a race is not shown as given', async () =>
   const stale = { t: 'room', trackId: p.host.state.trackId, level: 'easy', racing: false, people: [person(p.host, true, false), person(a, false, true)] };
   a.session.quit();
   a.state = choose(a.state, {});
-  a.on.message(stale); // pressed before the host says that it is racing
   a.session.show();
+  a.on.message(stale); // pressed before the host's news of the race arrives
   a.session.ready();
   assert.equal(a.card.view.ready, false);
   assert.equal(a.card.view.racing, true);
