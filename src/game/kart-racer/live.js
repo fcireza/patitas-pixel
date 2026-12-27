@@ -1,8 +1,8 @@
-// Kart Racer between two devices (pure, no DOM): the host runs the rules and sends snapshots, the guest runs the same rules
+// Kart Racer between devices (pure, no DOM): the host runs the rules and sends snapshots, each guest runs the same rules
 // ahead of them with its own wheel and corrects itself. What arrives comes from another browser and is checked here.
-// Exports: viewOfFriend(state), pack(state, ack, wheel?), unpack(base, message), cleanInput(raw), cleanChoice(raw),
+// Exports: viewOf(state, id), pack(state, id, ack, wheels?), unpack(base, message), cleanInput(raw), cleanChoice(raw),
 // createFollower(state) -> { frame(input, dt), outgoing(), receive(message), alone() }, createLeader() -> { receive(raw), take() }.
-import { ITEMS, MAX_DT, dropFriend, step } from './logic.js';
+import { ITEMS, MAX_DT, dropFriend, dropFriends, step } from './logic.js';
 import { racers } from './racers.js';
 import { vehicles } from './vehicles.js';
 import { trackById } from './tracks.js';
@@ -20,22 +20,33 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const round = (v) => Math.round(v * 1000) / 1000;
 
-// ---- The race turned round: the guest's kart becomes `player`, the host's `friend` ----
-const other = (id) => (id === 'player' ? 'friend' : id === 'friend' ? 'player' : id);
+// ---- The race seen from one person's kart: it comes first as `player`, the other people follow as friends in their order ----
 const resultOf = (k) => ({ place: k.place, time: k.finishTime });
+const seat = (i) => (i ? `friend${i}` : 'player');
+const isFriend = (k) => k.id.startsWith('friend'); // a person's kart, also once the computer drives it
 
-export function viewOfFriend(state) {
-  const [first, second, ...rivals] = state.race?.karts ?? [];
-  if (!second?.human) return state;
-  const { player, ...host } = first;
-  const { human, ...guest } = second;
-  const { turned, ...race } = state.race;
-  if (!turned) race.turned = true; // step() then keeps the host's order
-  race.karts = [{ ...guest, id: 'player', player: true }, { ...host, id: 'friend', human: true }, ...rivals];
-  race.shells = race.shells.map((sh) => ({ ...sh, owner: other(sh.owner), target: other(sh.target) }));
-  race.obstacles = race.obstacles.map((o) => ({ ...o, owner: other(o.owner) }));
+// id: the kart of a person, by its name in `state`, which may itself be a view.
+export function viewOf(state, id) {
+  const karts = [...(state.race?.karts ?? [])];
+  if (!karts.some((k) => k.id === id && (k.player || k.human))) return state;
+  const { turned = 0, ...race } = state.race;
+  if (turned) karts.splice(turned, 0, karts.shift()); // back in the host's order
+  const at = karts.findIndex((k) => k.id === id);
+  const people = karts.filter((k) => k.id === 'player' || isFriend(k)).length;
+  const order = [at, ...[...Array(people).keys()].filter((i) => i !== at)];
+  const names = new Map(order.map((from, i) => [karts[from].id, seat(i)]));
+  const seated = order.map((from, i) => {
+    const { player, human, ...k } = karts[from];
+    return i ? { ...k, id: seat(i), human: player ? true : human } : { ...k, id: seat(i), player: true };
+  });
+  const renamed = (name) => names.get(name) ?? name;
+  race.karts = [...seated, ...karts.slice(people)];
+  race.shells = race.shells.map((sh) => ({ ...sh, owner: renamed(sh.owner), target: renamed(sh.target) }));
+  race.obstacles = race.obstacles.map((o) => ({ ...o, owner: renamed(o.owner) }));
+  if (at) race.turned = at; // step() then keeps the host's order
   if (race.result) race.result = resultOf(race.karts[0]);
-  return { ...state, racerId: state.friend.racerId, vehicleId: state.friend.vehicleId, friend: { racerId: state.racerId, vehicleId: state.vehicleId }, race };
+  const [own, ...others] = seated.map((k) => ({ racerId: k.racerId, vehicleId: k.vehicle.type }));
+  return { ...state, ...own, friends: others, race };
 }
 
 // ---- Snapshots: compact arrays of what changes; the rest comes from the guest's own copy of the race ----
@@ -48,11 +59,12 @@ const packKart = (k) => [
 ];
 const KART_LENGTH = 21;
 
-// state: the host's; ack: the last input message it used; wheel: the host's own, for the guest to predict with.
-export function pack(state, ack, wheel) {
-  const { race } = viewOfFriend(state);
+// state: the host's; id: the guest's kart there; ack: the last input message of that guest the host used; wheels: what every
+// person holds, by kart id, for the guest to predict with.
+export function pack(state, id, ack, wheels = {}) {
+  const { race } = viewOf(state, id);
   const ids = race.karts.map((k) => k.id);
-  const w = cleanInput(wheel);
+  const friends = race.karts.filter(isFriend);
   sent += 1;
   return {
     n: sent,
@@ -64,7 +76,11 @@ export function pack(state, ack, wheel) {
     b: race.boxes.map((box) => round(box.timer)),
     h: race.shells.slice(-MAX_SHELLS).map((sh) => [SHELLS.indexOf(sh.kind), round(sh.x), round(sh.z), round(sh.heading), ids.indexOf(sh.owner), ids.indexOf(sh.target), round(sh.ttl), round(sh.grace)]),
     o: race.obstacles.slice(-MAX_OBSTACLES).map((o) => [round(o.x), round(o.z), ids.indexOf(o.owner), round(o.armed)]),
-    w: [round(w.steer), round(w.throttle), Number(w.brake), Number(w.drift)],
+    p: friends.map((k) => Number(k.human)), // who is still a person
+    w: friends.map((k) => {
+      const w = cleanInput(wheels[state.race.karts.find((o) => o.racerId === k.racerId).id]); // no two karts share a pet
+      return [round(w.steer), round(w.throttle), Number(w.brake), Number(w.drift)];
+    }),
   };
 }
 
@@ -87,16 +103,21 @@ function unpackKart(from, a, track, karts) {
 
 // base: the guest's own view of this race. Returns the state the message describes, or null.
 export function unpack(base, message) {
-  const { n, ack, s, q, t, k, b, h, o, w } = message ?? {};
+  const { n, ack, s, q, t, k, b, h, o, p, w } = message ?? {};
   const { karts, boxes, trackId } = base.race;
+  const friends = karts.filter(isFriend);
   const { track } = trackById(trackId);
   const who = (i) => int(i, 0, karts.length - 1);
   if (!count(n) || !count(ack) || !int(s, 0, STATUSES.length - 1) || !num(q)) return null;
-  if (!list(t, 3) || !t.every(num) || !int(t[2], 0, karts.length) || !list(w, 4) || !w.every(num)) return null;
+  if (!list(t, 3) || !t.every(num) || !int(t[2], 0, karts.length)) return null;
+  // Who is gone stays gone.
+  if (!list(p, friends.length) || !p.every((human, i) => int(human, 0, 1) && (!human || friends[i].human))) return null;
+  if (!list(w, friends.length) || !w.every((wheel) => list(wheel, 4) && wheel.every(num))) return null;
   if (!list(k, karts.length) || !list(b, boxes.length) || !b.every(num)) return null;
   if (!rows(h, MAX_SHELLS, 8, (sh) => int(sh[0], 0, SHELLS.length - 1) && who(sh[4]) && int(sh[5], -1, karts.length - 1))) return null;
   if (!rows(o, MAX_OBSTACLES, 4, (ob) => who(ob[2]))) return null;
-  const next = karts.map((from, i) => unpackKart(from, k[i], track, karts.length));
+  const kept = friends.reduce((from, friend, i) => (p[i] ? from : dropFriend(from, friend.id)), base).race.karts;
+  const next = kept.map((from, i) => unpackKart(from, k[i], track, karts.length));
   if (next.includes(null)) return null;
   const status = STATUSES[s];
   return {
@@ -152,11 +173,11 @@ export function createLeader() {
   };
 }
 
-// The guest's side. `state` is its own view of the race: viewOfFriend() of the one the host starts with.
+// A guest's side. `state` is its own view of the race: viewOf() of the one the host starts with.
 export function createFollower(state) {
   let sim = state;
   let pending = []; // frames of its own wheel the host has not used yet
-  let hostWheel = cleanInput();
+  let others = {}; // the wheels of the other people, by kart id
   let seq = 0;
   let uses = 0;
   let last = 0;
@@ -165,7 +186,7 @@ export function createFollower(state) {
 
   // Only the host says that the race is over.
   const predict = (from, input, dt) => {
-    const next = step(from, input, dt, hostWheel);
+    const next = step(from, input, dt, others);
     if (next.status !== 'finished' || from.status === 'finished') return next;
     return { ...next, status: from.status, race: { ...next.race, result: null } };
   };
@@ -197,8 +218,8 @@ export function createFollower(state) {
       if (!next || message.n <= last) return false;
       last = message.n;
       const seen = drawn().race.karts;
-      const [steer, throttle, brake, drift] = message.w;
-      hostWheel = cleanInput({ steer, throttle, brake: brake === 1, drift: drift === 1 });
+      const friends = next.race.karts.filter(isFriend);
+      others = Object.fromEntries(message.w.map(([steer, throttle, brake, drift], i) => [friends[i].id, cleanInput({ steer, throttle, brake: brake === 1, drift: drift === 1 })]));
       pending = pending.filter((f) => f.seq > message.ack);
       sim = pending.reduce((from, f) => predict(from, f.input, f.dt), next);
       off = sim.race.karts.map((k, i) => {
@@ -208,6 +229,6 @@ export function createFollower(state) {
       });
       return true;
     },
-    alone: () => dropFriend(sim),
+    alone: () => dropFriends(sim),
   };
 }

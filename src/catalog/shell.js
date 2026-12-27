@@ -4,7 +4,7 @@
 import { giftGate } from './gate.js';
 
 export const CSP = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
-// Dream Karts also asks the PeerJS service to find the browser of the other person (src/game/kart-racer/room.js).
+// Dream Karts also asks the PeerJS service to find the browsers of the other people (src/game/kart-racer/room.js).
 export const LIVE_CSP = `${CSP}; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com`;
 
 // Where the site is published. The language alternates in the head need absolute URLs; every other link is relative.

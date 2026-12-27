@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { codeOf, createRoom, linkOf } from '../src/game/kart-racer/room.js';
-import { shareLink } from '../src/game/kart-racer/room-card.js';
+import { createRoomCard, shareLink } from '../src/game/kart-racer/room-card.js';
 
 const CODE = '0b9f6c2e-4a1d-4f7b-9c3a-5e8d2f1a7b64';
 const ID = `patitas-karts-${CODE}`;
@@ -19,11 +19,12 @@ function world() {
       const [id, next] = [...timers].filter(([, timer]) => timer.at <= end).sort(([i, a], [k, b]) => a.at - b.at || i - k)[0] ?? [];
       if (!next) break;
       timers.delete(id);
-      time = next.at;
+      time = Math.max(time, next.at);
       next.fn();
     }
     time = end;
   };
+  const sleep = (ms) => { time += ms; }; // the machine sleeps: no timer runs, and the late ones run once on waking
   const net = { online: true, blocked: false, holdFast: false, registry: new Map(), peers: [], conns: [], connects: [] };
 
   const emitter = () => {
@@ -111,25 +112,30 @@ function world() {
   }
 
   const room = (options = {}) => {
-    const log = { states: [], messages: [], race: [] };
+    const log = { states: [], messages: [], race: [], joined: [], lost: [], from: [] };
     const made = createRoom({
       Peer, code: CODE, now: () => time, setTimeout, clearTimeout,
-      on: { state: (s) => log.states.push(s), message: (d) => log.messages.push(d), race: (d) => log.race.push(d) },
+      on: {
+        state: (s) => log.states.push(s), message: (d, from) => { log.messages.push(d); log.from.push(from); }, race: (d) => log.race.push(d),
+        joined: (id) => log.joined.push(id), lost: (id) => log.lost.push(id),
+      },
       ...options,
     });
     return Object.assign(made, { log });
   };
-  return { net, advance, room, Peer, timers, peer: (guest) => net.peers.filter((p) => (p.id === ID) !== guest).at(-1) };
+  return { net, advance, sleep, room, Peer, timers, peer: (guest) => net.peers.filter((p) => (p.id === ID) !== guest).at(-1) };
 }
 
-const pair = () => {
+const pair = (options = {}) => {
   const w = world();
-  const host = w.room();
+  const host = w.room(options);
   w.advance(200);
-  const guest = w.room({ guest: true });
+  const guest = w.room({ guest: true, token: 'ana' });
   w.advance(500);
   return { w, host, guest };
 };
+// The host's side of the newest connection, and the guest's end of it.
+const ends = (w) => [w.peer(false).conns.at(-1), w.peer(true).conns.at(-1)];
 
 test('linkOf is the page with the code in the hash and no query, and codeOf reads back only a UUID', () => {
   assert.equal(linkOf('https://a.invalid/games/play/kart-racer/?x=1&y=2#old', CODE), `https://a.invalid/games/play/kart-racer/#carrera=${CODE}`);
@@ -167,12 +173,12 @@ test('a race is joined only when the reliable and the fast channel are open, the
 
 test('both channels carry plain objects both ways; anything else or over 4 kB is dropped', () => {
   const { w, host, guest } = pair();
-  host.send({ a: 1 });
+  host.send({ a: 1 }, 'ana');
   guest.send({ b: 2 });
-  host.sendRace({ c: 3 });
+  host.sendRace({ c: 3 }, 'ana');
   guest.sendRace({ d: 4 });
   const big = { x: 'ñ'.repeat(2100) }; // over 4 kB in bytes, not in characters
-  for (const bad of [big, 'text', 7, null, [1]]) { host.send(bad); host.sendRace(bad); }
+  for (const bad of [big, 'text', 7, null, [1]]) { host.send(bad, 'ana'); host.sendRace(bad, 'ana'); }
   w.net.conns[0].other.fast.onmessage({ data: '{broken' });
   w.advance(10);
   assert.deepEqual([host.log.messages, guest.log.messages], [[{ b: 2 }], [{ a: 1 }]]);
@@ -183,16 +189,16 @@ test('both channels carry plain objects both ways; anything else or over 4 kB is
 test('sending drops silently while not joined, and the fast channel also when it is backed up', () => {
   const w = world();
   const alone = w.room();
-  assert.doesNotThrow(() => { alone.send({ a: 1 }); alone.sendRace({ a: 1 }); });
+  assert.doesNotThrow(() => { alone.send({ a: 1 }, 'ana'); alone.sendRace({ a: 1 }, 'ana'); });
   alone.close();
   const second = pair();
   const hostConn = second.w.net.conns.find((conn) => conn.other && second.w.peer(false).conns.includes(conn));
   hostConn.fast.bufferedAmount = 100000;
-  second.host.sendRace({ a: 1 });
+  second.host.sendRace({ a: 1 }, 'ana');
   assert.equal(hostConn.fast.sent.length, 0);
   hostConn.fast.bufferedAmount = 0;
   hostConn.fast.readyState = 'closing';
-  second.host.sendRace({ a: 1 });
+  second.host.sendRace({ a: 1 }, 'ana');
   assert.equal(hostConn.fast.sent.length, 0);
 });
 
@@ -230,31 +236,57 @@ test('a room that answers but cannot be reached is blocked after 15 s, and the g
   assert.equal(guest.state, 'joined');
 });
 
-test('a second guest is told the race is full and stops; the first one stays', () => {
-  const { w, host, guest } = pair();
-  const other = w.room({ guest: true });
-  w.advance(3000);
-  assert.equal(other.state, 'full');
-  assert.deepEqual([host.state, guest.state], ['joined', 'joined']);
-  assert.deepEqual(other.log.messages, []);
-  const tried = w.net.connects.length;
-  other.wake();
-  w.advance(30000);
-  assert.equal(w.net.connects.length, tried);
-  assert.equal(other.state, 'full');
-  host.send({ a: 1 });
+test('the host lets in three guests, knows which one speaks and talks to each on its own', () => {
+  const w = world();
+  const host = w.room();
+  w.advance(200);
+  const guests = ['ana', 'beto', 'cata'].map((token) => w.room({ guest: true, token }));
+  w.advance(500);
+  assert.deepEqual([host.state, ...guests.map((g) => g.state)], ['joined', 'joined', 'joined', 'joined']);
+  assert.deepEqual(host.log.joined, ['ana', 'beto', 'cata']);
+  assert.deepEqual(host.log.states, ['waiting', 'joined']);
+  guests[1].send({ b: 1 });
+  host.send({ c: 1 }, 'cata');
+  host.sendRace({ d: 1 }, 'ana');
+  host.send({ e: 1 }, 'nobody');
   w.advance(10);
-  assert.deepEqual(guest.log.messages, [{ a: 1 }]);
+  assert.deepEqual([host.log.messages, host.log.from], [[{ b: 1 }], ['beto']]);
+  assert.deepEqual(guests.map((g) => [g.log.messages, g.log.race, g.log.from]), [[[], [{ d: 1 }], []], [[], [], []], [[{ c: 1 }], [], [undefined]]]);
+  guests[0].close();
+  w.advance(10);
+  assert.deepEqual([host.state, host.log.lost, guests[1].state], ['joined', ['ana'], 'joined'], 'a lost guest is only itself');
+});
+
+test('a fourth guest is told the race is full, keeps trying without flickering and gets in when a place frees', () => {
+  const w = world();
+  const host = w.room();
+  w.advance(200);
+  const guests = ['ana', 'beto', 'cata'].map((token) => w.room({ guest: true, token }));
+  w.advance(500);
+  const fourth = w.room({ guest: true, token: 'dani' });
+  w.advance(3000);
+  assert.equal(fourth.state, 'full');
+  assert.deepEqual(fourth.log.messages, []);
+  const tried = w.net.connects.length;
+  w.advance(30000);
+  assert.ok(w.net.connects.length >= tried + 4, `${w.net.connects.length - tried}`);
+  assert.deepEqual(fourth.log.states, ['full'], 'neither joined nor anything else in between');
+  assert.deepEqual(host.log.joined, ['ana', 'beto', 'cata']);
+  guests[2].close();
+  w.advance(6000);
+  assert.equal(fourth.state, 'joined');
+  assert.deepEqual(host.log.joined.at(-1), 'dani');
 });
 
 test('the same guest coming back replaces its old connection', () => {
   const { w, host, guest } = pair();
-  const [mine, theirs] = [w.peer(true).conns.at(-1), w.peer(false).conns.at(-1)];
+  const [theirs, mine] = ends(w);
   mine.vanish();
   w.advance(3000);
   assert.equal(guest.state, 'joined');
   assert.deepEqual(host.log.states, ['waiting', 'joined', 'waiting', 'joined']);
   assert.equal(theirs.closed, true);
+  assert.deepEqual([host.log.joined, host.log.lost], [['ana', 'ana'], ['ana']]);
   guest.send({ a: 1 });
   w.advance(10);
   assert.deepEqual(host.log.messages, [{ a: 1 }]);
@@ -300,7 +332,7 @@ test('while joined, trouble with the signalling service changes nothing', () => 
   for (const peer of w.net.peers) peer.fail('network');
   w.advance(30000);
   assert.deepEqual([host.state, guest.state], ['joined', 'joined']);
-  host.send({ a: 1 });
+  host.send({ a: 1 }, 'ana');
   guest.sendRace({ b: 2 });
   w.advance(10);
   assert.deepEqual([guest.log.messages, host.log.race], [[{ a: 1 }], [{ b: 2 }]]);
@@ -360,6 +392,54 @@ test('close leaves no retry behind and tells the other side', () => {
   assert.ok(w.net.peers.every((peer) => peer.destroyed));
 });
 
+// The guest is gone and nobody has noticed: nothing comes from it, and nothing reaches it.
+const fade = (w) => { const [, mine] = ends(w); Object.assign(mine, { open: false, send() {} }); };
+
+test('the host pings a quiet guest every 2 s and drops it after 8 s without an answer; one who answers stays', () => {
+  const { w, host, guest } = pair();
+  w.advance(60000);
+  assert.deepEqual([host.state, guest.state, host.log.lost], ['joined', 'joined', []]);
+  assert.deepEqual([host.log.messages, guest.log.messages], [[], []], 'the pings are the business of the room');
+  fade(w);
+  w.advance(5000);
+  assert.equal(host.state, 'joined');
+  w.advance(7000);
+  assert.deepEqual([host.state, host.log.lost], ['waiting', ['ana']]);
+});
+
+test('the host drops nobody while its page is hidden, nor for the time it was asleep', () => {
+  let shown = true;
+  const { w, host } = pair({ visible: () => shown });
+  fade(w);
+  shown = false;
+  w.advance(60000);
+  assert.deepEqual(host.log.lost, []);
+  shown = true;
+  host.wake();
+  w.sleep(600000);
+  w.advance(4000);
+  assert.deepEqual(host.log.lost, []);
+  w.advance(8000);
+  assert.deepEqual(host.log.lost, ['ana']);
+});
+
+test('a guest that was dropped while its page was hidden comes back by itself on wake', () => {
+  const { w, host, guest } = pair();
+  const [theirs] = ends(w);
+  theirs.vanish(); // the host closed it and the guest never heard of it
+  assert.equal(guest.state, 'joined');
+  guest.wake();
+  w.advance(8000);
+  assert.deepEqual([host.state, guest.state], ['joined', 'joined']);
+  assert.deepEqual(guest.log.states, ['joined', 'searching', 'joined']);
+  guest.send({ a: 1 });
+  w.advance(10);
+  assert.deepEqual(host.log.messages, [{ a: 1 }]);
+  guest.wake();
+  w.advance(8000);
+  assert.deepEqual(guest.log.states, ['joined', 'searching', 'joined'], 'a live connection is left alone');
+});
+
 test('shareLink uses the share menu, and copies when there is none or it fails', async () => {
   const calls = [];
   const clipboard = { writeText: async (text) => { calls.push(['copy', text]); } };
@@ -379,4 +459,32 @@ test('shareLink asks for the share menu inside the click', () => {
   let asked = false;
   shareLink('L', 'T', { share: () => { asked = true; return Promise.resolve(); } });
   assert.equal(asked, true);
+});
+
+test('a tap that opened the card does not press the button under the finger', () => {
+  const made = [];
+  const element = () => {
+    const node = { on: {}, hidden: false, textContent: '', append() {}, setAttribute() {}, focus() {}, addEventListener(type, fn) { node.on[type] = fn; } };
+    made.push(node);
+    return node;
+  };
+  const had = globalThis.document;
+  globalThis.document = { createElement: element, activeElement: null };
+  try {
+    let left = 0;
+    const card = createRoomCard({ root: element(), canvas: element(), lang: 'es', onLeave: () => { left += 1; } });
+    card.sync({ guest: false, state: 'joined', link: 'L', people: [], free: false, canStart: false, ready: false, racing: false, track: 't', level: 'l' });
+    card.open();
+    const leave = made.find((node) => node.textContent === 'Cerrar la sala');
+    leave.onclick({ detail: 1 }); // the finger went down on the game and came up on the button
+    assert.equal(left, 0);
+    made.find((node) => node.on.pointerdown).on.pointerdown();
+    leave.onclick({ detail: 1 });
+    assert.equal(left, 1);
+    card.open();
+    leave.onclick({ detail: 0 }); // the keyboard
+    assert.equal(left, 2);
+  } finally {
+    globalThis.document = had;
+  }
 });

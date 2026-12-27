@@ -32,7 +32,7 @@ const MAX_DT = 0.05;
 const PAUSE_SETTLE = 2; // seconds the camera and the shake take to come to rest behind the pause card
 const BEST_KEY = 'kart-racer-best';
 const GUEST_KEY = 'kart-racer-guest'; // names this tab to the room, so a reloaded page takes its place again
-const NEWS_S = 4; // seconds the news that the other person left stays on the screen
+const NEWS_S = 4; // seconds the news that somebody left stays on the screen
 const HINT_KEYS = ['racerHint'];
 const LEVEL_KEY = 'kart-racer-level';
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
@@ -151,17 +151,18 @@ async function start() {
   };
   const session = createSession({
     card,
-    connect: async (options) => { const { Peer } = await import('peerjs'); return createRoom({ Peer, token: guestToken(), ...options }); }, // loaded only by who races with somebody
+    connect: async (options) => { const { Peer } = await import('peerjs'); return createRoom({ Peer, token: guestToken(), visible: () => document.visibilityState === 'visible', ...options }); }, // loaded only by who races with somebody
     link: (code) => (code ? linkOf(location.href, code) : ''),
     get: () => state,
     set: (next) => { state = next; },
-    onRace: () => { over = false; leftFor = 0; lastStatus = 'select'; lastBeep = null; bestCaptured = false; },
+    onRace: () => { over = false; lastStatus = 'select'; lastBeep = null; bestCaptured = false; },
     goTo: (step) => { selectStep = STEPS.indexOf(step); },
     words: {
       pet: (id) => racers.get(id).name[lg], car: (id) => vehicles.get(id).name[lg], track: (id) => trackById(id).name[lg], level: (id) => strings.levels[id],
     },
   });
   let over = false; // the pause card is open over a race with somebody else, which does not stop
+  let lastLeft = null; // the news of who left, and for how long it has been on the screen
   let leftFor = 0;
   const cardOpen = () => isPaused(state) || (over && session.racing);
 
@@ -209,7 +210,7 @@ async function start() {
   const toSelect = () => { state = choose(state, {}); selectStep = session.view?.guest ? 0 : STEPS.length - 1; }; // the driver and the car stay, the track is asked
   // The main button of the results (logic.js goOn). The table of a cup is an end screen of its own, so the guard starts again.
   const proceed = () => {
-    if (session.view) { toSelect(); session.show(); return; } // the next race with the same person starts in the room
+    if (session.view) { toSelect(); session.show(); return; } // the next race with the same people starts in the room
     state = goOn(state);
     if (state.status === 'select') toSelect();
     else if (state.status === 'racing') { lastStatus = 'select'; lastBeep = null; bestCaptured = false; } else guard.update(false, 0);
@@ -217,7 +218,7 @@ async function start() {
   const confirm = () => {
     if (state.status === 'select') {
       const room = session.view;
-      if (STEPS[selectStep] === 'racer' && room?.taken === state.racerId) return; // the other person has this pet
+      if (STEPS[selectStep] === 'racer' && room?.taken.includes(state.racerId)) return; // somebody else has this pet
       if (selectStep < STEPS.length - (room?.guest ? 2 : 1)) selectStep += 1; // the host chooses the track
       else if (room) session.show();
       else begin();
@@ -334,7 +335,8 @@ async function start() {
     else if (!bestCaptured && state.race) { bestAtStart = state.best[timesOf(state.mode)][state.race.trackId]; bestCaptured = true; }
     const before = state;
     state = session.racing ? session.step(state, drive, dt) : step(state, drive, dt);
-    leftFor = session.left ? leftFor + dt : 0;
+    leftFor = session.left === lastLeft ? leftFor + dt : 0;
+    lastLeft = session.left;
     guard.update(state.status === 'finished', dt);
     pausePressed = false;
     itemPressed = false;
@@ -378,9 +380,9 @@ async function start() {
       ctx.drawImage(world.canvas, sh.x - pad, sh.y - pad, W + pad * 2, H + pad * 2);
       if (!still && state.status === 'racing' && state.race.karts[0].boost > 0) drawSpeedLines(ctx, clock);
     }
-    const waiting = state.status === 'racing' && state.race.karts[0].finished; // for the other person to come in
+    const waiting = state.status === 'racing' && state.race.karts[0].finished; // for the others to come in
     drawFrame(ctx, state, {
-      room: session.view, note: waiting ? strings.waitFriend : session.left && leftFor < NEWS_S ? strings.friendLeft : '',
+      room: session.view, note: waiting ? strings.waitFriend : session.left && leftFor < NEWS_S ? strings.friendLeft.replace('{pet}', racers.get(session.left.racerId).name[lg]) : '',
       step: selectStep, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, sheets, time: clock, reduced: still,
       portrait: world.portrait, medals, touch: input.touch(), layout: LAYOUT, bestAtStart,
       floor: H - page.reserveBottom,
@@ -394,8 +396,18 @@ async function start() {
   const idle = () => isPaused(state) && pausedFor > PAUSE_SETTLE && !gamepad();
   createGameRuntime({ canvas, ctx, container: root, update: frame, render: () => {}, idle, maxDt: MAX_DT }).start();
 
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') session.wake(); });
-  window.addEventListener('pagehide', () => session.leave()); // the other person knows at once
+  let hushed = false; // a race with somebody does not pause, so hiding the page has to silence it by itself
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      session.wake();
+      if (hushed && state.status === 'racing' && state.race.countdown === 0) audio.startMusic({ rewind: false }); // during the countdown the green light starts it
+      hushed = false;
+    } else if (session.racing) {
+      quiet();
+      hushed = true;
+    }
+  });
+  window.addEventListener('pagehide', () => session.leave()); // the others know at once
   window.addEventListener('hashchange', () => { if (codeOf(location.hash)) location.reload(); }); // another invitation in the same tab
   const code = codeOf(location.hash);
   if (code) session.join(code);

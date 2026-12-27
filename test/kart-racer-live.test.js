@@ -1,12 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, choose, startRace, step, aiInput, dropFriend } from '../src/game/kart-racer/logic.js';
+import { createGame, choose, startRace, step, aiInput, dropFriend, dropFriends } from '../src/game/kart-racer/logic.js';
 import { trackById } from '../src/game/kart-racer/tracks.js';
-import { viewOfFriend, pack, unpack, cleanInput, cleanChoice, createFollower, createLeader } from '../src/game/kart-racer/live.js';
+import { viewOf, pack, unpack, cleanInput, cleanChoice, createFollower, createLeader } from '../src/game/kart-racer/live.js';
 
 const DT = 1 / 60;
 const FRIEND = { racerId: 'lula', vehicleId: 'bike' };
-const newRace = (patch = {}, seed = 7) => startRace(choose(createGame({ seed }), { racerId: 'barbie', vehicleId: 'kart', friend: FRIEND, ...patch }));
+const MILO = { racerId: 'milo', vehicleId: 'float' };
+const MICHI = { racerId: 'michi', vehicleId: 'buggy' };
+const PARTY = [FRIEND, MILO, MICHI];
+const viewOfFriend = (s) => viewOf(s, 'friend1');
+const newRace = (patch = {}, seed = 7) => startRace(choose(createGame({ seed }), { racerId: 'barbie', vehicleId: 'kart', friends: [FRIEND], ...patch }));
 const green = (s) => ({ ...s, race: { ...s.race, countdown: 0 } });
 const put = (k, s, lat = 0, trackId = 'meadow') => {
   const { track } = trackById(trackId);
@@ -33,61 +37,83 @@ const near = (a, b, tol, what = '') => {
     for (const key of Object.keys(a)) near(a[key], b[key], tol, `${what}.${key}`);
   } else assert.equal(a, b, what);
 };
-// Both people driving a whole race, calling `each` on every state.
+const isPerson = (k) => k.player || k.human;
+// What everybody at a wheel does in one frame, by kart id.
+const wheels = (s, press) => Object.fromEntries(s.race.karts.filter(isPerson).map((k) => {
+  const a = driver(s, k);
+  return [k.id, { ...a, item: a.item && press }];
+}));
+// Everybody driving a whole race, calling `each` on every state.
 const play = (s, each, frames = 60 * 240) => {
   let press = false;
   for (let i = 0; i < frames && s.status === 'racing'; i += 1) {
     press = !press;
-    const [me, other] = s.race.karts;
-    const a = driver(s, me);
-    const b = driver(s, other);
+    const inputs = wheels(s, press);
     const before = s;
-    s = step(s, { ...a, item: a.item && press }, DT, { ...b, item: b.item && press });
-    each?.(before, s, { ...a, item: a.item && press }, { ...b, item: b.item && press });
+    s = step(s, inputs.player, DT, inputs);
+    each?.(before, s, inputs);
   }
   return s;
 };
 
 // ---- The rules with two people ----
-test('createGame has no friend; choose keeps a checked friend like its other options', () => {
+test('createGame has no friends; choose keeps a checked list of them like its other options', () => {
   const g = createGame();
-  assert.equal(g.friend, null);
-  const two = choose(g, { friend: { ...FRIEND, extra: 1 } });
-  assert.deepEqual(two.friend, FRIEND);
-  assert.deepEqual(choose(two, { level: 'easy' }).friend, FRIEND);
-  assert.equal(choose(two, { friend: null }).friend, null);
-  assert.throws(() => choose(g, { friend: { racerId: 'nobody', vehicleId: 'kart' } }), /unknown racer/);
-  assert.throws(() => choose(g, { friend: { racerId: 'lula', vehicleId: 'tank' } }), /unknown vehicle/);
+  assert.deepEqual(g.friends, []);
+  const two = choose(g, { friends: [{ ...FRIEND, extra: 1 }] });
+  assert.deepEqual(two.friends, [FRIEND]);
+  assert.deepEqual(choose(two, { level: 'easy' }).friends, [FRIEND]);
+  assert.deepEqual(choose(two, { friends: [] }).friends, []);
+  assert.deepEqual(choose(g, { friends: PARTY }).friends, PARTY);
+  assert.throws(() => choose(g, { friends: [{ racerId: 'nobody', vehicleId: 'kart' }] }), /unknown racer/);
+  assert.throws(() => choose(g, { friends: [FRIEND, { racerId: 'milo', vehicleId: 'tank' }] }), /unknown vehicle/);
+  assert.throws(() => choose(g, { friends: [...PARTY, { racerId: 'chapo', vehicleId: 'kart' }] }), /friends/);
+  assert.throws(() => choose(g, { friends: [FRIEND, { ...MILO, racerId: 'lula' }] }), /same pet/);
+  assert.throws(() => choose(g, { racerId: 'barbie', friends: [{ ...MILO, racerId: 'barbie' }] }), /same pet/);
 });
 
 test('with a friend the grid is the player, the friend, Coco and a pet that is neither of the two', () => {
   for (let seed = 1; seed < 40; seed += 1) {
     const { karts } = newRace({}, seed).race;
-    assert.deepEqual(karts.map((k) => k.id), ['player', 'friend', 'rival1', 'rival2']);
+    assert.deepEqual(karts.map((k) => k.id), ['player', 'friend1', 'rival1', 'rival2']);
     assert.deepEqual(karts.map((k) => [k.player, k.human]), [[true, undefined], [undefined, true], [undefined, undefined], [undefined, undefined]]);
     assert.deepEqual(karts.slice(0, 3).map((k) => k.racerId), ['barbie', 'lula', 'coco']);
     assert.ok(!['barbie', 'lula', 'coco'].includes(karts[3].racerId), karts[3].racerId);
     assert.equal(karts[1].vehicle.type, 'bike');
     assert.notEqual(karts[2].vehicle.type, karts[3].vehicle.type);
   }
-  const solo = newRace({ friend: null }).race.karts;
+  const solo = newRace({ friends: [] }).race.karts;
   const two = newRace().race.karts;
   assert.deepEqual([two[0].x, two[0].z], [solo[0].x, solo[0].z], 'the player keeps its grid slot');
   assert.deepEqual([two[1].x, two[1].z], [solo[3].x, solo[3].z], 'the friend takes the slot beside it');
 });
 
+test('three and four people: four karts, Coco first of the rivals, people behind and rivals in front', () => {
+  for (let seed = 1; seed < 40; seed += 1) {
+    const three = newRace({ friends: PARTY.slice(0, 2) }, seed).race.karts;
+    assert.deepEqual(three.map((k) => [k.id, k.racerId, k.human ?? false]), [['player', 'barbie', false], ['friend1', 'lula', true], ['friend2', 'milo', true], ['rival1', 'coco', false]]);
+    const four = newRace({ friends: PARTY }, seed).race.karts;
+    assert.deepEqual(four.map((k) => [k.id, k.racerId, k.human ?? false]), [['player', 'barbie', false], ['friend1', 'lula', true], ['friend2', 'milo', true], ['friend3', 'michi', true]]);
+    // the front row is the further one along the lap
+    const rows = (karts) => karts.map((k) => (k.s > karts[0].s + 1 ? 'front' : 'back'));
+    assert.deepEqual(rows(three), ['back', 'back', 'front', 'front']);
+    assert.equal(new Set(three.map((k) => `${k.x},${k.z}`)).size, 4);
+    assert.equal(new Set(four.map((k) => `${k.x},${k.z}`)).size, 4);
+  }
+});
+
 test('outside a race, a friend changes nothing', () => {
   for (const mode of ['cup', 'trial']) {
-    const a = newRace({ mode, friend: null });
+    const a = newRace({ mode, friends: [] });
     const b = newRace({ mode });
     assert.deepEqual(b.race, a.race, mode);
     assert.equal(b.seed, a.seed, mode);
-    assert.deepEqual(step(green(b), { throttle: 1 }, DT, { steer: 1 }).race, step(green(a), { throttle: 1 }, DT).race, mode);
+    assert.deepEqual(step(green(b), { throttle: 1 }, DT, { friend1: { steer: 1 } }).race, step(green(a), { throttle: 1 }, DT).race, mode);
   }
 });
 
 test('a solo race is as before: player plus three rivals, no human friend, and the best time is kept', () => {
-  const s = newRace({ friend: null });
+  const s = newRace({ friends: [] });
   assert.deepEqual(s.race.karts.map((k) => k.id), ['player', 'rival1', 'rival2', 'rival3']);
   assert.equal(s.race.karts.at(-1).racerId, 'coco');
   assert.deepEqual(Object.keys(s.race), ['trackId', 'karts', 'boxes', 'shells', 'obstacles', 'countdown', 'time', 'finishCount', 'result']);
@@ -104,7 +130,7 @@ test('the friend is driven by its own input, items included', () => {
   s.race.karts[1].item = 'turbo';
   s.race.karts[1].uses = 1;
   s.race.karts[1].speed = 10;
-  const t = step(s, {}, 0.05, { throttle: 1, steer: 1, item: true });
+  const t = step(s, {}, 0.05, { friend1: { throttle: 1, steer: 1, item: true } });
   const idle = step(s, {}, 0.05);
   const [me, friend] = t.race.karts;
   assert.equal(friend.item, null);
@@ -121,7 +147,7 @@ test('a friend off the road gets the same help as the player, at full skill', ()
     put(k, 60, 9);
     Object.assign(k, { offTrack: true, speed: 10, heading: k.heading + 1 });
   }
-  const t = step(s, { throttle: 1 }, 0.05, { throttle: 1 });
+  const t = step(s, { throttle: 1 }, 0.05, { friend1: { throttle: 1 } });
   const [me, friend] = t.race.karts;
   assert.ok(friend.heading < s.race.karts[1].heading, 'turned back towards the road');
   near(friend.heading - s.race.karts[1].heading, me.heading - s.race.karts[0].heading, 0.05, 'turn');
@@ -166,7 +192,7 @@ test('with a friend the race ends when both people are in, or when one kart is l
 test('dropFriend hands the kart to the computer and the race ends as a usual one, still with no best time', () => {
   const s = spread();
   const copy = structuredClone(s);
-  const d = dropFriend(s);
+  const d = dropFriend(s, 'friend1');
   assert.deepEqual(s, copy, 'the state given is not changed');
   const k = d.race.karts[1];
   assert.equal(k.human, false);
@@ -178,26 +204,81 @@ test('dropFriend hands the kart to the computer and the race ends as a usual one
   const over = step(d, {}, 0.01);
   assert.equal(over.status, 'finished');
   assert.equal(over.best.race.meadow, null);
-  const solo = newRace({ friend: null });
-  assert.equal(dropFriend(solo), solo);
-  assert.equal(dropFriend(d), d);
+  const solo = newRace({ friends: [] });
+  assert.equal(dropFriend(solo, 'friend1'), solo);
+  assert.equal(dropFriend(d, 'friend1'), d);
   const menu = createGame();
-  assert.equal(dropFriend(menu), menu);
+  assert.equal(dropFriend(menu, 'friend1'), menu);
+  assert.equal(dropFriends(menu), menu);
+  assert.equal(dropFriends(solo), solo);
+});
+
+test('with four people the race waits for everybody still human, and one who is dropped does not hold it', () => {
+  const s = spread([60, 70, 100, 140], { friends: PARTY });
+  s.race.time = 90;
+  finishKart(s, 0, 80);
+  finishKart(s, 1, 81);
+  assert.equal(step(s, {}, 0.01).status, 'racing');
+  const one = dropFriend(s, 'friend2');
+  assert.deepEqual(one.race.karts.map((k) => k.human ?? null), [null, true, false, true]);
+  assert.equal(step(one, {}, 0.01).status, 'racing');
+  finishKart(one, 3, 82);
+  assert.equal(step(one, {}, 0.01).status, 'finished', 'three of four are in: one kart is left');
+  assert.deepEqual(dropFriends(s).race.karts.map((k) => k.human ?? null), [null, false, false, false]);
+  assert.equal(step(dropFriends(s), {}, 0.01).status, 'finished', 'nobody else is a person: the player is in');
+});
+
+test('viewOf shows a race from any kart and maps back', () => {
+  const s = spread([60, 70, 100, 140], { friends: PARTY });
+  s.race.shells = [{ kind: 'shell', x: 1, z: 2, heading: 0, owner: 'player', target: 'friend2', ttl: 3, grace: 0 }, { kind: 'shell', x: 1, z: 2, heading: 0, owner: 'friend1', target: 'friend3', ttl: 3, grace: 0 }];
+  s.race.obstacles = [{ x: 3, z: 4, owner: 'friend2', armed: 0 }];
+  const v = viewOf(s, 'friend2');
+  assert.deepEqual(v.race.karts.map((k) => [k.id, k.racerId, k.player ?? false, k.human ?? false]), [
+    ['player', 'milo', true, false], ['friend1', 'barbie', false, true], ['friend2', 'lula', false, true], ['friend3', 'michi', false, true],
+  ]);
+  assert.deepEqual(v.race.shells.map((sh) => [sh.owner, sh.target]), [['friend1', 'player'], ['friend2', 'friend3']]);
+  assert.equal(v.race.obstacles[0].owner, 'player');
+  assert.deepEqual([v.racerId, v.vehicleId, v.friends.map((f) => f.racerId)], ['milo', 'float', ['barbie', 'lula', 'michi']]);
+  for (const id of ['friend1', 'friend2', 'friend3']) assert.deepEqual(viewOf(viewOf(s, id), 'friend1'), s, id);
+  assert.deepEqual(viewOf(v, 'player'), v);
+  assert.equal(viewOf(s, 'rival1'), s);
+  const dropped = viewOf(dropFriend(s, 'friend1'), 'friend2');
+  assert.deepEqual(dropped.race.karts.map((k) => k.human ?? false), [false, true, false, true]);
+});
+
+test('three and four people: the rules give the same race and the same places seen from every kart', () => {
+  for (const [count, seed] of [[2, 3], [3, 11]]) {
+    const first = newRace({ friends: PARTY.slice(0, count) }, seed);
+    const ids = first.race.karts.slice(1, count + 1).map((k) => k.id);
+    const views = ids.map((id) => viewOf(first, id));
+    let frames = 0;
+    const end = play(first, (before, after, inputs) => {
+      frames += 1;
+      ids.forEach((id, n) => {
+        const v = views[n];
+        // the same wheels, under the names this view gives the karts
+        const named = Object.fromEntries(v.race.karts.filter(isPerson).map((k) => [k.id, inputs[before.race.karts.find((o) => o.racerId === k.racerId).id]]));
+        views[n] = step(v, named.player, DT, named);
+        if (frames % 60 === 0 || after.status === 'finished') assert.deepEqual(viewOf(views[n], 'friend1'), after, `${count + 1} people, ${id}, frame ${frames}`);
+      });
+    });
+    assert.equal(end.status, 'finished');
+  }
 });
 
 // ---- The race turned round for the guest ----
 test('viewOfFriend puts the friend first as the player, and twice gives the original', () => {
   const s = spread();
-  s.race.shells = [{ kind: 'shell', x: 1, z: 2, heading: 0, owner: 'player', target: 'friend', ttl: 3, grace: 0 }, { kind: 'shell', x: 1, z: 2, heading: 0, owner: 'rival1', target: null, ttl: 3, grace: 0 }];
-  s.race.obstacles = [{ x: 3, z: 4, owner: 'friend', armed: 0 }];
+  s.race.shells = [{ kind: 'shell', x: 1, z: 2, heading: 0, owner: 'player', target: 'friend1', ttl: 3, grace: 0 }, { kind: 'shell', x: 1, z: 2, heading: 0, owner: 'rival1', target: null, ttl: 3, grace: 0 }];
+  s.race.obstacles = [{ x: 3, z: 4, owner: 'friend1', armed: 0 }];
   finishKart(s, 0, 50);
   finishKart(s, 1, 60);
   s.status = 'finished';
   s.race.result = { place: 1, time: 50 };
   const v = viewOfFriend(s);
-  assert.deepEqual(v.race.karts.map((k) => [k.id, k.racerId, k.player, k.human]).slice(0, 2), [['player', 'lula', true, undefined], ['friend', 'barbie', undefined, true]]);
-  assert.deepEqual([v.racerId, v.vehicleId, v.friend], ['lula', 'bike', { racerId: 'barbie', vehicleId: 'kart' }]);
-  assert.deepEqual(v.race.shells.map((sh) => [sh.owner, sh.target]), [['friend', 'player'], ['rival1', null]]);
+  assert.deepEqual(v.race.karts.map((k) => [k.id, k.racerId, k.player, k.human]).slice(0, 2), [['player', 'lula', true, undefined], ['friend1', 'barbie', undefined, true]]);
+  assert.deepEqual([v.racerId, v.vehicleId, v.friends], ['lula', 'bike', [{ racerId: 'barbie', vehicleId: 'kart' }]]);
+  assert.deepEqual(v.race.shells.map((sh) => [sh.owner, sh.target]), [['friend1', 'player'], ['rival1', null]]);
   assert.equal(v.race.obstacles[0].owner, 'player');
   assert.deepEqual(v.race.result, { place: 2, time: 60 });
   assert.deepEqual(viewOfFriend(v), s);
@@ -208,8 +289,8 @@ test('the rules give the same race seen from either side', () => {
     const first = newRace({ trackId: trackById(trackId).id }, seed);
     let view = viewOfFriend(first);
     let frames = 0;
-    const end = play(first, (before, after, a, b) => {
-      view = step(view, b, DT, a);
+    const end = play(first, (before, after, inputs) => {
+      view = step(view, inputs.friend1, DT, { friend1: inputs.player });
       frames += 1;
       if (frames % 30 === 0 || after.status === 'finished') assert.deepEqual(viewOfFriend(view), after, `seed ${seed} frame ${frames}`);
     });
@@ -226,7 +307,7 @@ test('a snapshot carries everything the rules need to go on, already turned roun
   play(host, (before, after) => {
     frames += 1;
     if (frames % 97 && after.status !== 'finished') return;
-    const got = unpack(base, JSON.parse(JSON.stringify(pack(after, frames))));
+    const got = unpack(base, JSON.parse(JSON.stringify(pack(after, 'friend1', frames))));
     near(got, viewOfFriend(after), 0.002, `frame ${frames}`);
     if (after.status === 'racing') {
       const where = (s) => s.race.karts.map(({ x, z, speed, progress, item, place }) => ({ x, z, speed, progress, item, place }));
@@ -241,8 +322,8 @@ test('a snapshot carries everything the rules need to go on, already turned roun
 
 test('a snapshot at the start of a race is small and numbered', () => {
   const s = newRace();
-  const a = pack(s, 0);
-  const b = pack(s, 0);
+  const a = pack(s, 'friend1', 0);
+  const b = pack(s, 'friend1', 0);
   assert.ok(b.n > a.n);
   assert.ok(JSON.stringify(a).length <= 900, `${JSON.stringify(a).length} bytes`);
 });
@@ -252,7 +333,7 @@ test('a snapshot with a long list of shells and bananas stays readable and under
   s.race.boxes = newRace().race.boxes;
   s.race.shells = Array.from({ length: 200 }, () => ({ kind: 'winged', x: -123.456, z: -123.456, heading: -123.456, owner: 'rival1', target: 'rival2', ttl: 12.345, grace: 0.123 }));
   s.race.obstacles = Array.from({ length: 200 }, () => ({ x: -123.456, z: -123.456, owner: 'rival1', armed: 0.123 }));
-  const message = pack(s, 123456);
+  const message = pack(s, 'friend1', 123456);
   assert.ok(JSON.stringify(message).length <= 4096, `${JSON.stringify(message).length}`);
   assert.ok(unpack(viewOfFriend(newRace()), message));
 });
@@ -261,9 +342,9 @@ test('a broken snapshot gives null, never a throw', () => {
   const base = viewOfFriend(newRace());
   const s = spread();
   s.race.boxes = newRace().race.boxes;
-  s.race.shells = [{ kind: 'shell', x: 1, z: 2, heading: 0, owner: 'player', target: 'friend', ttl: 3, grace: 0 }];
-  s.race.obstacles = [{ x: 3, z: 4, owner: 'friend', armed: 0 }];
-  const good = pack(s, 1, { steer: 0.5, throttle: 1 });
+  s.race.shells = [{ kind: 'shell', x: 1, z: 2, heading: 0, owner: 'player', target: 'friend1', ttl: 3, grace: 0 }];
+  s.race.obstacles = [{ x: 3, z: 4, owner: 'friend1', armed: 0 }];
+  const good = pack(s, 'friend1', 1, { player: { steer: 0.5, throttle: 1 } });
   assert.ok(unpack(base, good));
   const broken = [
     ['status', (m) => { m.s = 7; }], ['no number', (m) => { delete m.n; }], ['ack', (m) => { m.ack = -1; }], ['seed', (m) => { m.q = 'x'; }],
@@ -276,7 +357,8 @@ test('a broken snapshot gives null, never a throw', () => {
     ['shells', (m) => { m.h = Array(500).fill(m.h[0]); }], ['shell', (m) => { m.h[0] = [1]; }], ['kind', (m) => { m.h[0][0] = 2; }],
     ['owner', (m) => { m.h[0][4] = 4; }], ['target', (m) => { m.h[0][5] = 9; }],
     ['obstacles', (m) => { m.o = Array(500).fill(m.o[0]); }], ['obstacle owner', (m) => { m.o[0][2] = -1; }],
-    ['wheel', (m) => { m.w = [NaN, 0, 0, 0]; }], ['wheel length', (m) => { m.w = [0]; }],
+    ['wheel', (m) => { m.w[0][0] = NaN; }], ['wheel length', (m) => { m.w[0] = [0]; }], ['wheels', (m) => { m.w.push([0, 0, 0, 0]); }], ['no wheels', (m) => { delete m.w; }],
+    ['people', (m) => { m.p.push(1); }], ['person', (m) => { m.p[0] = 2; }], ['no people', (m) => { delete m.p; }],
   ];
   for (const [name, spoil] of broken) {
     const message = structuredClone(good);
@@ -284,6 +366,33 @@ test('a broken snapshot gives null, never a throw', () => {
     assert.equal(unpack(base, message), null, name);
   }
   for (const message of [null, undefined, 4, 'x', [], {}]) assert.equal(unpack(base, message), null, String(message));
+});
+
+test('each guest of four gets the race from its kart, with everybody\'s wheel and who is still a person', () => {
+  const host = green(newRace({ friends: PARTY }));
+  const drive = { player: { steer: 0.1, throttle: 1 }, friend1: { steer: 0.2 }, friend2: { steer: 0.3 }, friend3: { steer: 0.4, drift: true } };
+  const message = pack(host, 'friend2', 4, drive);
+  assert.deepEqual(message.w.map((w) => w[0]), [0.1, 0.2, 0.4], 'the host, then the others as the view has them');
+  assert.deepEqual(message.p, [1, 1, 1]);
+  const base = viewOf(host, 'friend2');
+  near(unpack(base, message), base, 0.002, 'four');
+  const gone = pack(dropFriend(host, 'friend1'), 'friend2', 5, drive);
+  assert.deepEqual(gone.p, [1, 0, 1]);
+  const got = unpack(base, gone);
+  near(got.race.karts, viewOf(dropFriend(host, 'friend1'), 'friend2').race.karts, 0.002, 'gone');
+  assert.equal(unpack(got, pack(host, 'friend2', 6, drive)), null, 'who is gone does not come back in the same race');
+  assert.equal(base.race.karts[2].human, true, 'base is not changed');
+});
+
+test('a snapshot with four people and the longest lists stays under 4 kB', () => {
+  const s = spread([60, 70, 100, 140], { friends: PARTY });
+  s.race.boxes = newRace().race.boxes.map(() => ({ x: 0, z: 0, timer: 5.999 }));
+  s.race.shells = Array.from({ length: 200 }, () => ({ kind: 'winged', x: -123.456, z: -123.456, heading: -123.456, owner: 'friend3', target: 'friend2', ttl: 12.345, grace: 0.123 }));
+  s.race.obstacles = Array.from({ length: 200 }, () => ({ x: -123.456, z: -123.456, owner: 'friend3', armed: 0.123 }));
+  for (const k of s.race.karts) Object.assign(k, { x: -123.456, z: -123.456, heading: -123.456, speed: -12.345, boost: 1.234, driftCharge: 12.345, spin: 1.234, invuln: 1.234, itemHold: 123.456, finishTime: 123.456, finished: true });
+  const wheel = { steer: -0.123, throttle: 0.123, brake: true, drift: true };
+  const message = pack(s, 'friend1', 123456, { player: wheel, friend2: wheel, friend3: wheel });
+  assert.ok(JSON.stringify(message).length <= 4096, `${JSON.stringify(message).length}`);
 });
 
 test('cleanInput always gives a safe wheel', () => {
@@ -335,41 +444,41 @@ test('a press acts once, also when the frame is replayed', () => {
   const f = createFollower(view);
   const leader = createLeader();
   assert.equal(kart(f.frame({ item: true }, DT), 'player').uses, 2);
-  assert.equal(f.receive(pack(host, 0)), true); // the host has not seen the press
+  assert.equal(f.receive(pack(host, 'friend1', 0)), true); // the host has not seen the press
   assert.equal(kart(f.frame({}, 0), 'player').uses, 2);
   leader.receive(f.outgoing());
   const { input, ack } = leader.take();
-  host = step(host, {}, DT, input);
-  f.receive(pack(host, ack));
+  host = step(host, {}, DT, { friend1: input });
+  f.receive(pack(host, 'friend1', ack));
   assert.equal(kart(f.frame({}, 0), 'player').uses, 2);
 });
 
 test('the follower ignores old and broken snapshots', () => {
   const host = hostStart();
   const f = createFollower(viewOfFriend(host));
-  const older = pack(host, 0);
+  const older = pack(host, 'friend1', 0);
   const moved = step(host, { throttle: 1 }, 0.05);
-  const newer = pack(moved, 0);
+  const newer = pack(moved, 'friend1', 0);
   assert.equal(f.receive(newer), true);
   assert.equal(f.receive(older), false);
   assert.equal(f.receive(newer), false);
-  assert.equal(f.receive({ ...pack(moved, 0), s: 9 }), false);
-  assert.ok(kart(f.frame({}, 0), 'friend').speed > 0);
+  assert.equal(f.receive({ ...pack(moved, 'friend1', 0), s: 9 }), false);
+  assert.ok(kart(f.frame({}, 0), 'friend1').speed > 0);
 });
 
 test('a small correction is eased into the picture and a big one snaps', () => {
   const corrected = (by) => {
     const host = hostStart();
     const f = createFollower(viewOfFriend(host));
-    const start = kart(f.frame({}, 0), 'friend').x;
+    const start = kart(f.frame({}, 0), 'friend1').x;
     const moved = structuredClone(host);
     moved.race.karts[0].x += by;
     moved.race.karts[0].heading += 0.2;
-    f.receive(pack(moved, 0));
-    const at = kart(f.frame({}, 0), 'friend');
+    f.receive(pack(moved, 'friend1', 0));
+    const at = kart(f.frame({}, 0), 'friend1');
     for (let i = 0; i < 9; i += 1) f.frame({}, DT);
-    const later = kart(f.frame({}, 0), 'friend');
-    return { start, at, later, sim: kart(f.alone(), 'friend') };
+    const later = kart(f.frame({}, 0), 'friend1');
+    return { start, at, later, sim: kart(f.alone(), 'friend1') };
   };
   const small = corrected(4);
   near(small.at.x, small.start, 0.01, 'nothing jumps when the snapshot lands');
@@ -391,23 +500,24 @@ test('only a snapshot ends the race for the follower', () => {
   assert.equal(drawn.race.result, null);
   const over = step(host, {}, DT);
   assert.equal(over.status, 'finished');
-  f.receive(pack(over, 0));
+  f.receive(pack(over, 'friend1', 0));
   const last = f.frame({ throttle: 1 }, DT);
   assert.equal(last.status, 'finished');
   assert.equal(last.race.result.place, 2);
-  near(last.race.result.time, kart(over, 'friend').finishTime, 0.001, 'time');
+  near(last.race.result.time, kart(over, 'friend1').finishTime, 0.001, 'time');
 });
 
 test('alone() gives the last state with the host dropped', () => {
   const f = createFollower(guestStart());
   f.frame({ throttle: 1 }, DT);
   const s = f.alone();
-  assert.equal(kart(s, 'friend').human, false);
+  assert.equal(kart(s, 'friend1').human, false);
   assert.ok(step(s, {}, 0.05).race.karts[1].speed > 0);
 });
 
 // ---- Over a bad network ----
-test('over 100 ms each way with jitter and loss the two stay together and agree on the places', () => {
+// Host and guests joined by lines that take 100 ms with jitter and lose one message in twenty. `drop` = { at, id }: that guest goes.
+function network(friends, drop) {
   let n = 1;
   const rand = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
   const line = () => {
@@ -421,49 +531,77 @@ test('over 100 ms each way with jitter and loss the two stay together and agree 
       },
     };
   };
-  const up = line();
-  const down = line();
-  let host = newRace();
-  const follower = createFollower(viewOfFriend(host));
-  const leader = createLeader();
-  let drawn = viewOfFriend(host);
-  let pressedA = false;
-  let pressedB = false;
-  const predicted = [];
-  const truth = [];
+  let host = newRace({ friends });
+  let guests = host.race.karts.slice(1, friends.length + 1).map(({ id }) => ({
+    id, up: line(), down: line(), leader: createLeader(), follower: createFollower(viewOf(host, id)), drawn: viewOf(host, id), pressed: false, predicted: [], truth: [],
+  }));
+  let pressed = false;
   let settle = 60;
   for (let i = 0; i < 60 * 240 && settle > 0; i += 1) {
     const now = i * DT;
-    for (const message of up.read(now)) leader.receive(message);
-    const { input, ack } = leader.take();
+    if (drop && i === drop.at) {
+      guests = guests.filter((g) => g.id !== drop.id);
+      host = dropFriend(host, drop.id);
+    }
     const a = driver(host, host.race.karts[0]);
-    const own = { ...a, item: a.item && !pressedA };
-    pressedA = a.item;
-    host = step(host, own, DT, input);
-    if (i % 3 === 0) down.send(now, pack(host, ack, own));
-    for (const message of down.read(now)) follower.receive(message);
-    const b = driver(drawn, drawn.race.karts[0]);
-    drawn = follower.frame({ ...b, item: b.item && !pressedB }, DT);
-    pressedB = b.item;
-    if (i % 3 === 0) up.send(now, follower.outgoing());
-    predicted.push(drawn.race.karts[0]);
-    truth.push(kart(host, 'friend'));
-    if (host.status === 'finished' && drawn.status === 'finished') settle -= 1;
+    const inputs = { player: { ...a, item: a.item && !pressed } };
+    pressed = a.item;
+    const acks = {};
+    for (const g of guests) {
+      for (const message of g.up.read(now)) g.leader.receive(message);
+      const { input, ack } = g.leader.take();
+      inputs[g.id] = input;
+      acks[g.id] = ack;
+    }
+    host = step(host, inputs.player, DT, inputs);
+    for (const g of guests) {
+      if (i % 3 === 0) g.down.send(now, pack(host, g.id, acks[g.id], inputs));
+      for (const message of g.down.read(now)) g.follower.receive(message);
+      const b = driver(g.drawn, g.drawn.race.karts[0]);
+      g.drawn = g.follower.frame({ ...b, item: b.item && !g.pressed }, DT);
+      g.pressed = b.item;
+      if (i % 3 === 0) g.up.send(now, g.follower.outgoing());
+      g.predicted.push(g.drawn.race.karts[0]);
+      g.truth.push(kart(host, g.id));
+    }
+    if (host.status === 'finished' && guests.every((g) => g.drawn.status === 'finished')) settle -= 1;
   }
+  return { host, guests };
+}
+
+test('over 100 ms each way with jitter and loss two, three and four stay together and agree on the places', () => {
+  const places = (s) => Object.fromEntries(s.race.karts.map((k) => [k.racerId, k.place]));
+  for (const count of [1, 2, 3]) {
+    const { host, guests } = network(PARTY.slice(0, count));
+    assert.equal(host.status, 'finished');
+    for (const g of guests) {
+      const what = `${count + 1} people, ${g.id}`;
+      assert.equal(g.drawn.status, 'finished', what);
+      // What the guest sees of itself is what the host works out one trip later.
+      const gaps = [];
+      for (let i = 0; i + 6 < g.predicted.length; i += 1) {
+        if (g.truth[i + 6].finished) break;
+        gaps.push(Math.hypot(g.predicted[i].x - g.truth[i + 6].x, g.predicted[i].z - g.truth[i + 6].z));
+      }
+      const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      assert.ok(mean < 3, `${what}: mean gap ${mean}`);
+      const mine = g.drawn.race.karts[0];
+      const theirs = kart(host, g.id);
+      assert.ok(Math.hypot(mine.x - theirs.x, mine.z - theirs.z) < 1, `${what}: own kart ends where the host has it`);
+      assert.deepEqual(places(g.drawn), places(host), what);
+      assert.equal(g.drawn.race.result.place, theirs.place, what);
+      near(g.drawn.race.result.time, theirs.finishTime, 0.001, what);
+    }
+  }
+});
+
+test('one guest of three leaves and the others go on together to the same places', () => {
+  const { host, guests } = network(PARTY, { at: 60 * 20, id: 'friend2' });
   assert.equal(host.status, 'finished');
-  assert.equal(drawn.status, 'finished');
-  // What the guest sees of itself is what the host works out one trip later.
-  const gaps = [];
-  for (let i = 0; i + 6 < predicted.length; i += 1) {
-    if (truth[i + 6].finished) break;
-    gaps.push(Math.hypot(predicted[i].x - truth[i + 6].x, predicted[i].z - truth[i + 6].z));
+  assert.deepEqual(guests.map((g) => g.id), ['friend1', 'friend3']);
+  for (const g of guests) {
+    assert.deepEqual(g.drawn.race.karts.map((k) => k.human ?? null).filter((h) => h === false).length, 1, g.id);
+    assert.equal(g.drawn.race.karts.find((k) => k.racerId === 'milo').human, false);
+    for (const k of g.drawn.race.karts) assert.equal(k.place, host.race.karts.find((o) => o.racerId === k.racerId).place, g.id);
   }
-  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
-  assert.ok(mean < 3, `mean gap ${mean}`);
-  const mine = drawn.race.karts[0];
-  const theirs = kart(host, 'friend');
-  assert.ok(Math.hypot(mine.x - theirs.x, mine.z - theirs.z) < 1, 'own kart ends where the host has it');
-  assert.deepEqual(drawn.race.karts.map((k) => k.place), viewOfFriend(host).race.karts.map((k) => k.place));
-  assert.equal(drawn.race.result.place, theirs.place);
-  near(drawn.race.result.time, theirs.finishTime, 0.001, 'own time');
 });

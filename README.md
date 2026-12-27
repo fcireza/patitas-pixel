@@ -127,10 +127,11 @@ six vehicle types, on nine tracks (Meadow, Beach, Night, Snow, Candy, Rainbow, D
 - Items: `ODDS` in `logic.js` lists the nine powers with their odds for the leader and for the last kart; `useItem` applies
   them, `canUse` holds back paint and the winged shell while nobody is ahead, and `FIRE` in `aiInput` says when a rival uses each.
   To add one, give it odds, an effect, a rival rule, an icon in `hud.js`, a sound in `audio.js` and a name in `strings.js`.
-- **A race with somebody else**: "Invitar" on the select screen opens a room and shares a link (`#carrera=<code>`); the other person opens it on
-  another device, chooses a pet and a car, and both race live with Coco and another pet. No pause, no records; the rematch needs no other link. Who leaves, or says nothing for four
-  seconds, goes on as a kart of the computer. `session.js` is the conversation (room, start, end, rematch), `live.js` the synchronisation (the host runs the
-  rules and sends 20 snapshots a second; the guest runs the same rules ahead of them), `room.js` the connection and `room-card.js` the card.
+- **A race with other people**: "Invitar" on the select screen opens a room and shares a link (`#carrera=<code>`). Up to three more people open it on their own devices and choose a pet (no two the same)
+  and a car; up to four race live, and the computer drives the karts left over (Coco first). No pause, no records; the rematch needs no other link, and who comes in during a race is in the next one. Who
+  leaves, or says nothing for four seconds, goes on as a kart of the computer and the rest race on; without the host, each guest goes on alone. `session.js` is the conversation (room, pets, start, end,
+  rematch), `live.js` the synchronisation (the host runs the rules and sends each guest 20 snapshots a second of the race seen from its kart; a guest runs the same rules ahead of them), `room.js` the
+  connections (each guest only to the host) and `room-card.js` the card.
   The browsers talk directly (WebRTC, so each one learns the IP address of the other) and find each other through the free service of [PeerJS](https://peerjs.com/) (`0.peerjs.com`, the only
   page of the site whose CSP allows it; loaded only by who invites or is invited). There is no relay: some pairs of networks cannot connect, and the game says so.
 - `roadHelp` in `logic.js` turns a player who is on the grass and not steering gently back to the road; it stops as soon as they steer.

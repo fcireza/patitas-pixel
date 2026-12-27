@@ -51,7 +51,7 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - [x] T5 (S2, S3, S6; D4, D5) Room, link and card: `room.js`, `room-card.js`, their strings and style. Route: worker, beside T4
 - [x] T6 (S2, S3, S5-S7; D6) The game joins them: invite button, taken pet, start, results, rematch, leaving; README. Route: inline
 - [x] T7 Two browsers through the Tailscale address. Route: inline. Two phones: with T2
-- [ ] T8 (S8; D7) Up to four people: rules, snapshots, room, card, session. After the verification of T4-T7. Route: worker, then inline check with four browsers
+- [x] T8 (S8; D7) Up to four people: rules, snapshots, room, card, session. After the verification of T4-T7. Route: worker, then inline check with four browsers
 
 ## Log
 
@@ -69,3 +69,5 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - L13 (independent verification of d35688f..c04bdde): solo race, cup and time trial replay exactly as before (378 runs). Three defects to fix with T8: F1 the sound goes on when a live race
   is hidden; F2 a guest who comes back in another tab before the host notices the dead connection is told "full" for good; F3 `level` from the other browser is not checked to be a string.
   The native review did not finish (a reviewer gave no first output in 120 s): no result.
+- L14 (checked, four headless Chromes through the Tailscale address): four in the room, the same race, one leaves and the others go on, the same results, rematch, no page errors. F1 checked
+  in the browser, F2 and F3 in the tests. Host upload with three guests: 0.2 Mbps. Solo modes replay as before (324 runs). Only in the tests: a fifth person, one who comes late, the host leaving.

@@ -394,18 +394,18 @@ function cupCard(ctx, cards, cup, { on, lg, medal }) {
   selectFrame(ctx, b, on);
 }
 
-// view: { step (a place in STEPS), strings, lg, portrait, medals, room }. room: null, or { people, guest, taken: the pet the other person has }. The first step only paints its back: the shared picker shows the pets over it.
+// view: { step (a place in STEPS), strings, lg, portrait, medals, room }. room: null, or { people, guest, taken: the pets the others have, for a guest }. The first step only paints its back: the shared picker shows the pets over it.
 export function drawSelect(ctx, s, { step, strings, lg, portrait, medals, room }) {
   const kind = STEPS[step];
   const boxes = boxesOf(kind);
   baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
   drawTitle(ctx, [strings.pickRacer, strings.pickVehicle, s.mode === 'cup' ? strings.pickCup : strings.pickTrack][step], W / 2, 38, 40, { maxWidth: 520 });
-  drawButton(ctx, INVITE.x, INVITE.y, INVITE.w, INVITE.h, room ? `${strings.room} · ${room.people}/2` : strings.invite, { color: '#1f8a3c', size: 24 });
+  drawButton(ctx, INVITE.x, INVITE.y, INVITE.w, INVITE.h, room ? `${strings.room} · ${room.people}/4` : strings.invite, { color: '#1f8a3c', size: 24 });
   const driver = racers.get(s.racerId);
   const chosen = [driver.name[lg], vehicles.get(s.vehicleId).name[lg], room?.guest ? trackById(s.trackId).name[lg] : ''];
   stepBar(ctx, boxes.steps, step, [strings.racer, strings.vehicle, strings.track].map((label, i) => (i < step ? chosen[i] : i > step && chosen[2] && i === 2 ? chosen[2] : label)));
   if (kind === 'racer') {
-    const taken = room?.taken === s.racerId;
+    const taken = room?.taken.includes(s.racerId);
     drawHint(ctx, taken ? strings.taken.replace('{pet}', driver.name[lg]) : strings.racerHint, W / 2, 492, { size: taken ? 22 : 18 });
     return;
   }
@@ -639,7 +639,7 @@ function drawDanger(ctx, strings, time, reduced) {
   fitLabel(ctx, strings.danger, W / 2 + 22, y + 25, 24, '#ffffff', { maxWidth: 150, weight: 900 });
 }
 
-// view: { strings, touch, layout, floor, best, usable, time, reduced, note (a line about the other person, or empty) }
+// view: { strings, touch, layout, floor, best, usable, time, reduced, note (a line about the others, or empty) }
 export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, time, reduced, note }) {
   const r = s.race;
   const me = r.karts[0];
