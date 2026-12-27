@@ -309,3 +309,17 @@ test('broken messages from the other browser change nothing', async () => {
   p.host.on.message({ t: 'choice', choice, ready: true }, 'a stranger');
   assert.deepEqual(p.host.card.view.people.map((q) => q.pet), ['barbie', p.guest.state.racerId]);
 });
+
+test('a ready the host ignored during a race is not shown as given', async () => {
+  const p = await go(['barbie', 'lula', 'milo']);
+  const [a] = p.guests;
+  const person = (s, host, me) => ({ racerId: s.state.racerId, vehicleId: s.state.vehicleId, ready: false, host, me });
+  const stale = { t: 'room', trackId: p.host.state.trackId, level: 'easy', racing: false, people: [person(p.host, true, false), person(a, false, true)] };
+  a.session.quit();
+  a.state = choose(a.state, {});
+  a.on.message(stale); // pressed before the host says that it is racing
+  a.session.show();
+  a.session.ready();
+  assert.equal(a.card.view.ready, false);
+  assert.equal(a.card.view.racing, true);
+});

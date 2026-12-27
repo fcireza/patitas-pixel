@@ -71,3 +71,6 @@ An invitation by link opens a room; both race at the same time with Coco and ano
   The native review did not finish (a reviewer gave no first output in 120 s): no result.
 - L14 (checked, four headless Chromes through the Tailscale address): four in the room, the same race, one leaves and the others go on, the same results, rematch, no page errors. F1 checked
   in the browser, F2 and F3 in the tests. Host upload with three guests: 0.2 Mbps. Solo modes replay as before (324 runs). Only in the tests: a fifth person, one who comes late, the host leaving.
+- L15 (independent verification of d899016..57fe9b0): S8, D7 and F1-F3 met; 150 random rooms with lag and loss without a failure; in the browser, a fifth person is told it is full and gets in when a
+  place frees, a late one enters the next race, and the guests finish alone when the host closes. One defect, fixed with its test: a guest who leaves a race and says ready at once was stuck in the
+  room. The native review timed out again (no first output in 120 s): no result.

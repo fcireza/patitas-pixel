@@ -149,6 +149,7 @@ export function createSession({ connect, card, link, get, set, onRace, goTo, wor
     if (!list || !known(trackId, level)) return;
     people = list;
     running = racing === true;
+    if (running) ready = false; // the host takes no ready during a race
     if (get().status !== 'select') return; // still in the last race: show() catches up
     set(choose(get(), { mode: 'race', trackId, level }));
     const taken = others().map((p) => p.racerId);
