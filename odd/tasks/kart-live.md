@@ -74,3 +74,4 @@ An invitation by link opens a room; both race at the same time with Coco and ano
 - L15 (independent verification of d899016..57fe9b0): S8, D7 and F1-F3 met; 150 random rooms with lag and loss without a failure; in the browser, a fifth person is told it is full and gets in when a
   place frees, a late one enters the next race, and the guests finish alone when the host closes. One defect, fixed with its test: a guest who leaves a race and says ready at once was stuck in the
   room. The native review timed out again (no first output in 120 s): no result.
+- L16 (user, verbatim): "Publicalo". Published to `main` (90885f6, v0.28.0); two browsers raced on the public page. T2 has leave to publish now and waits only for the phones.
