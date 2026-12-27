@@ -49,6 +49,7 @@ test('resultFlags: in race mode any place can set a record', () => {
   assert.deepEqual(resultFlags(finish(base, { place: 1, time: 80 }), null), { newRecord: true, mode: 'race', place: 1 });
   assert.deepEqual(resultFlags(finish(base, { place: 2, time: 80 }), null), { newRecord: true, mode: 'race', place: 2 });
   assert.equal(resultFlags(finish(base, { place: 1, time: 80 }), 79).newRecord, false);
+  for (const best of [null, 79]) assert.equal(resultFlags(finish(base, { place: 4, time: null }), best).newRecord, false, 'who did not cross the line has no record');
 });
 
 test('the new results strings exist in both languages with the same keys', () => {

@@ -106,15 +106,15 @@ test('old saved times still load: the flat shape belongs to the meadow, bad valu
 });
 
 // ---- Road help: a small child who holds the throttle and does not steer ----
-const drive = (trackId, input, seconds) => {
-  let s = start({ trackId });
+const drive = (trackId, input, seconds, mode = 'race') => {
+  let s = start({ trackId, mode });
   for (let i = 0; i < seconds * 60 && s.status === 'racing'; i += 1) s = step(s, input, 1 / 60);
   return s;
 };
 
 test('a player who never steers is led back to the road and gets round every track', () => {
   for (const { id, track } of TRACKS) {
-    const me = drive(id, { throttle: 1 }, 100).race.karts[0];
+    const me = drive(id, { throttle: 1 }, 100, 'trial').race.karts[0]; // with nobody whose finish ends the race
     assert.ok(me.progress > track.length, `${id}: ${(me.progress / track.length).toFixed(2)} laps`);
   }
 });
@@ -137,4 +137,24 @@ test('a player who does not steer never beats the rivals', () => {
     const ahead = s.race.karts.slice(1).filter((k) => k.finished || k.progress > s.race.karts[0].progress).length;
     assert.equal(s.race.result ? s.race.result.place : ahead + 1, s.race.karts.length, id);
   }
+});
+
+test('when only the player is left on the track the race ends: last place, no time and no record', () => {
+  const race = (patch = {}) => { const s = startRace(choose(createGame({ seed: 3 }), patch)); s.race.countdown = 0; s.race.time = 90; return s; };
+  const cross = (s, n) => s.race.karts.slice(1, 1 + n).forEach((k, i) => Object.assign(k, { finished: true, finishTime: 80 + i, place: i + 1, lap: 3 }) && (s.race.finishCount += 1));
+  const two = race();
+  cross(two, 2);
+  assert.equal(step(two, {}, 0.01).status, 'racing', 'with a rival still racing it goes on');
+  const all = race();
+  cross(all, 3);
+  const over = step(all, {}, 0.01);
+  assert.equal(over.status, 'finished');
+  assert.deepEqual(over.race.result, { place: 4, time: null });
+  assert.equal(over.race.karts[0].finished, false);
+  assert.equal(over.best.race[over.race.trackId], null, 'a race that was not finished sets no best time');
+  const cup = race({ mode: 'cup', trackId: 'meadow' });
+  cross(cup, 3);
+  assert.deepEqual(Object.values(step(cup, {}, 0.01).cup.points).sort((a, b) => a - b), [3, 5, 7, 10], 'a cup still gives its points');
+  const alone = race({ mode: 'trial' });
+  assert.equal(step(alone, {}, 0.01).status, 'racing', 'a time trial has nobody to wait for');
 });

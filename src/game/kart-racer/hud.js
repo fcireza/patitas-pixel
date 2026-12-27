@@ -723,7 +723,7 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
   });
   drawConfetti(ctx, time, reduced);
   const won = s.cup?.done && rows[0].player;
-  const title = s.cup?.done ? (won ? strings.cupWon : strings.cupDone).replace('{cup}', cupById(s.cup.id).name[lg]) : strings.finished;
+  const title = s.cup?.done ? (won ? strings.cupWon : strings.cupDone).replace('{cup}', cupById(s.cup.id).name[lg]) : r.karts[0].finished ? strings.finished : strings.raceOver;
   drawTitle(ctx, title, W / 2, 46, 42, { bottom: '#ffd23f', maxWidth: 560 });
   const { cup } = s;
   if (s.mode !== 'trial') {

@@ -464,12 +464,13 @@ export function step(state, input = {}, dt = 0) {
   const order = [...r.karts].sort((a, b) => (b.finished - a.finished) || (a.finished ? a.place - b.place : b.progress - a.progress));
   order.forEach((k, i) => { k.place = i + 1; });
   const me = r.karts[0];
-  if (me.finished) {
+  const leftAlone = r.karts.length > 1 && r.finishCount === r.karts.length - 1; // everybody else is in: the player is last and need not go on
+  if (me.finished || leftAlone) {
     s.status = 'finished';
-    r.result = { place: me.place, time: me.finishTime };
+    r.result = { place: me.place, time: me.finishTime }; // no time for who did not cross the line
     if (s.cup) s.cup = award(s.cup, r.karts);
     const times = s.best[timesOf(s.mode)];
-    times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
+    if (me.finished) times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
   }
   return s;
 }

@@ -93,7 +93,7 @@ export function readLevel(storage) {
 // finished race records its time in any place.
 export function resultFlags(state, previousBest) {
   const { place, time } = state.race.result;
-  return { newRecord: previousBest === null || time < previousBest, mode: state.mode, place };
+  return { newRecord: time !== null && (previousBest === null || time < previousBest), mode: state.mode, place };
 }
 
 // Draws the screen that the state calls for over the 3D view (or the select backdrop).
