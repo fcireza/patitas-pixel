@@ -68,7 +68,8 @@ in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`,
 
 `/regalo/` (Spanish only, `src/catalog/gift.js`) is the way into the site: a wrapped gift that opens by itself when the right key is
 typed (it shows as asterisks), and then goes to the games. Every other page, the players included, loads `src/assets/gift-gate.js`, which sends there whoever does not carry the session cookie
-`patitas-pixel-gift`; the gift leaves it when it opens, and it goes when the browser closes.
+`patitas-pixel-gift`; the gift leaves it when it opens, and it goes when the browser closes. The page that was asked for waits in
+`sessionStorage` (`patitas-pixel-goal`), so whoever follows a link to a game types the key and lands in that game.
 `GIFT_KEY_HASH` (`src/catalog/gate.js`) holds the SHA-256 of the key in lower case, never the key; while it is empty nothing opens the gift. To get it:
 `node -e "import('./src/assets/gift-key.js').then(async (m) => console.log(await m.keyHash(process.argv[1])))" "the key"`.
 It keeps visitors out, not someone determined: the site is static, so the check runs in their browser and the files are public.

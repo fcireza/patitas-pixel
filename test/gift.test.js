@@ -7,7 +7,7 @@ import { CSP } from '../src/catalog/shell.js';
 import { GIFT_KEY_HASH } from '../src/catalog/gate.js';
 import { giftPage } from '../src/catalog/gift.js';
 import { blend, headAt, lookCell } from '../src/assets/gift-look.js';
-import { keyHash, opens, stars } from '../src/assets/gift-key.js';
+import { goalOf, keyHash, opens, stars } from '../src/assets/gift-key.js';
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -69,14 +69,31 @@ test('at rest one head shows; between cells the ones around are blended and add 
 
 test('the gate sends to the gift unless the cookie of this key is there', async () => {
   const code = await readFile(new URL('../src/assets/gift-gate.js', import.meta.url), 'utf8');
-  const visit = (cookie) => {
+  let goal = null;
+  const visit = (cookie, { framed = false, blocked = false } = {}) => {
     let to = null;
+    goal = null;
+    const sessionStorage = { setItem: (key, value) => { if (blocked) throw new Error('blocked'); goal = [key, value]; } };
     const document = { cookie, currentScript: { dataset: { hash: 'new', gift: 'regalo/' } }, documentElement: {} };
-    runInNewContext(code, { document, window: { location: { replace: (url) => { to = url; } } } });
+    const window = { location: { href: 'https://site.test/play/kart-racer/#race', replace: (url) => { to = url; } } };
+    window.top = framed ? {} : window;
+    runInNewContext(code, { document, sessionStorage, window });
     return to;
   };
   assert.equal(visit(''), 'regalo/');
+  assert.deepEqual(goal, ['patitas-pixel-goal', 'https://site.test/play/kart-racer/#race'], 'the gift goes on to the page that was asked for');
+  assert.equal(visit('', { framed: true }), 'regalo/');
+  assert.equal(goal, null, 'a player frame is not a page to go to');
+  assert.equal(visit('', { blocked: true }), 'regalo/');
   assert.equal(visit('patitas-pixel-gift=old'), 'regalo/');
   assert.equal(visit('other=1; patitas-pixel-gift=newer'), 'regalo/');
   assert.equal(visit('other=1; patitas-pixel-gift=new'), null);
+  assert.equal(goal, null);
+});
+
+test('the gift goes on to the page that was asked for, only inside the site', () => {
+  const home = 'https://site.test/patitas/';
+  const gift = `${home}regalo/`;
+  for (const page of [`${home}play/kart-racer/#room`, `${home}en/?q=pegasus`, home]) assert.equal(goalOf(page, home, gift), page);
+  for (const other of [null, '', gift, `${gift}?x`, 'https://evil.test/', 'https://site.test/patitas.evil/', 'javascript:alert(1)']) assert.equal(goalOf(other, home, gift), home, String(other));
 });
