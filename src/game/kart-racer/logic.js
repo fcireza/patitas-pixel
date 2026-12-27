@@ -122,16 +122,18 @@ function pickItem(s, place) {
 // The rules start at 'hard', the race the tests measure; main.js opens the game at the level the player used last ('easy' at first).
 export function createGame({ seed = 1, best = {}, level = 'hard' } = {}) {
   const bestOf = (mode) => Object.fromEntries(TRACKS.map((t) => [t.id, best[mode]?.[t.id] ?? null]));
-  return { status: 'select', mode: 'race', level, cup: null, trackId: TRACKS[0].id, racerId: racers.list()[0].id, vehicleId: racers.list()[0].defaultVehicle, seed, best: { race: bestOf('race'), trial: bestOf('trial') }, race: null };
+  return { status: 'select', mode: 'race', level, cup: null, trackId: TRACKS[0].id, racerId: racers.list()[0].id, vehicleId: racers.list()[0].defaultVehicle, friend: null, seed, best: { race: bestOf('race'), trial: bestOf('trial') }, race: null };
 }
 
-export function choose(state, { racerId = state.racerId, vehicleId = state.vehicleId, mode = state.mode, trackId = state.trackId, level = state.level } = {}) {
+export function choose(state, { racerId = state.racerId, vehicleId = state.vehicleId, mode = state.mode, trackId = state.trackId, level = state.level, friend = state.friend } = {}) {
   racers.get(racerId);
   vehicles.get(vehicleId);
   if (!MODES.includes(mode)) throw new Error(`unknown mode "${mode}"`);
   if (!Object.hasOwn(LEVELS, level)) throw new Error(`unknown level "${level}"`);
   trackById(trackId);
-  return { ...state, racerId, vehicleId, mode, trackId, level, status: 'select', race: null, cup: null };
+  if (friend) { racers.get(friend.racerId); vehicles.get(friend.vehicleId); }
+  const other = friend ? { racerId: friend.racerId, vehicleId: friend.vehicleId } : null;
+  return { ...state, racerId, vehicleId, mode, trackId, level, friend: other, status: 'select', race: null, cup: null };
 }
 
 function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
@@ -150,12 +152,13 @@ function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
   };
 }
 
-// Who races against the player: two of the other pets, drawn from the seed without moving it, and the guest.
-function drawRivals(state) {
-  const pets = racers.list().filter((r) => r.id !== state.racerId);
+// Who races against the people: other pets, drawn from the seed without moving it, and the guest. Two pets and the guest
+// against one person; against two, the guest first and one pet.
+function drawRivals(state, friend) {
+  const pets = racers.list().filter((r) => r.id !== state.racerId && r.id !== friend?.racerId);
   const draw = { seed: state.seed ^ 0x9e3779b9 };
-  while (pets.length > 2) pets.splice(Math.floor(random(draw) * pets.length), 1);
-  return [...pets, ...racers.guests()].map((r) => r.id);
+  while (pets.length > (friend ? 1 : 2)) pets.splice(Math.floor(random(draw) * pets.length), 1);
+  return (friend ? [...racers.guests(), ...pets] : [...pets, ...racers.guests()]).map((r) => r.id);
 }
 
 export function startRace(from) {
@@ -167,14 +170,16 @@ export function startRace(from) {
   const trial = state.mode === 'trial';
   const track = trackById(state.trackId).track;
   const karts = [makeKart(track, 'player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
+  const friend = state.mode === 'race' ? state.friend : null;
+  if (friend) karts.push(makeKart(track, 'friend', friend.racerId, friend.vehicleId, 3, { human: true }));
   if (!trial) {
     const known = from.race?.karts && from.cup ? from.race.karts.slice(1) : null; // in a cup the rivals stay, each with its car
-    const others = known?.map((k) => k.racerId) ?? drawRivals(state);
+    const others = known?.map((k) => k.racerId) ?? drawRivals(state, friend);
     const garage = vehicles.list().map((v) => v.id); // each rival drives a different vehicle
-    [0, 1, 3].forEach((slot, i) => {
+    (friend ? [0, 1] : [0, 1, 3]).forEach((slot, i) => {
       const [drawn] = garage.splice(Math.floor(random(state) * garage.length), 1);
       const vehicleId = known?.[i].vehicle.type ?? drawn;
-      karts.push(makeKart(track, `rival${i + 1}`, others[i], vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: (i - 1) * 3 }));
+      karts.push(makeKart(track, `rival${i + 1}`, others[i], vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: friend ? (i * 2 - 1) * 3 : (i - 1) * 3 }));
     });
   }
   const boxes = [];
@@ -182,7 +187,16 @@ export function startRace(from) {
     const p = track.points[indexAt(track, track.length * frac)];
     boxes.push({ x: p.x + p.nx * lat, z: p.z + p.nz * lat, timer: 0 });
   }
-  return { ...state, status: 'racing', race: { trackId: state.trackId, karts, boxes, shells: [], obstacles: [], countdown: COUNTDOWN, time: 0, finishCount: 0, result: null } };
+  const race = { trackId: state.trackId, karts, boxes, shells: [], obstacles: [], countdown: COUNTDOWN, time: 0, finishCount: 0, result: null };
+  if (friend) race.shared = true; // stays when the friend is dropped: such a race keeps no best time
+  return { ...state, status: 'racing', race };
+}
+
+// The kart of a friend who is gone goes on as one of the computer's.
+export function dropFriend(state) {
+  if (!state.race?.karts.some((k) => k.human)) return state;
+  const karts = state.race.karts.map((k) => (k.human ? { ...k, human: false, skill: RIVAL_SKILL[k.vehicle.type], lane: 0 } : k));
+  return { ...state, race: { ...state.race, karts } };
 }
 
 // What the main button of the results does: race again, or in a cup the next race, then its final table, then choose again.
@@ -439,7 +453,11 @@ function updateWorld(s, dt, track) {
   }
 }
 
-export function step(state, input = {}, dt = 0) {
+// The order of the karts decides who moves, takes a box and crosses the line first. A race turned round for the guest
+// (race.turned, see live.js) is run in the host's order, so that both sides work out the same.
+const swapPeople = (race) => { if (race.turned) [race.karts[0], race.karts[1]] = [race.karts[1], race.karts[0]]; };
+
+export function step(state, input = {}, dt = 0, friendInput = {}) {
   if (input.pause && (state.status === 'racing' || state.status === 'paused')) return { ...state, status: state.status === 'racing' ? 'paused' : 'racing' };
   if (state.status !== 'racing') return state;
   const s = structuredClone(state);
@@ -451,10 +469,18 @@ export function step(state, input = {}, dt = 0) {
     return s;
   }
   r.time += dt;
+  swapPeople(r);
+  const wheel = (k, c) => ({ ...c, steer: c.steer ? guided(s, k, c.steer) : roadHelp(s, k, c) });
+  // The rivals measure themselves against the people still racing; alone, against the player.
+  const lead = () => {
+    const people = r.karts.filter((k) => (k.player || k.human) && !k.finished);
+    return people.length ? people.reduce((sum, k) => sum + k.progress, 0) / people.length : r.karts.find((k) => k.player).progress;
+  };
   for (const k of r.karts) {
     if (k.finished) { k.speed *= damp(1 - 2 / 60, dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
-    const c = k.player ? { ...input, steer: input.steer ? guided(s, k, input.steer) : roadHelp(s, k, input) } : aiInput(s, k);
-    driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress, s.level));
+    const person = k.player || k.human;
+    const c = person ? wheel(k, k.player ? input : friendInput) : aiInput(s, k);
+    driveKart(k, c, dt, track, person ? k.skill : k.skill * rubberBand(lead() - k.progress, s.level));
     if (c.item && k.spin <= 0 && canUse(r, k)) useItem(s, k);
   }
   updateWorld(s, dt, track);
@@ -463,14 +489,16 @@ export function step(state, input = {}, dt = 0) {
   }
   const order = [...r.karts].sort((a, b) => (b.finished - a.finished) || (a.finished ? a.place - b.place : b.progress - a.progress));
   order.forEach((k, i) => { k.place = i + 1; });
+  swapPeople(r);
   const me = r.karts[0];
-  const leftAlone = r.karts.length > 1 && r.finishCount === r.karts.length - 1; // everybody else is in: the player is last and need not go on
-  if (me.finished || leftAlone) {
+  const friend = r.karts.find((k) => k.human);
+  const leftAlone = r.karts.length > 1 && r.finishCount === r.karts.length - 1; // everybody else is in: the last one need not go on
+  if ((me.finished && (!friend || friend.finished)) || leftAlone) {
     s.status = 'finished';
     r.result = { place: me.place, time: me.finishTime }; // no time for who did not cross the line
     if (s.cup) s.cup = award(s.cup, r.karts);
     const times = s.best[timesOf(s.mode)];
-    if (me.finished) times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
+    if (me.finished && !r.shared) times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
   }
   return s;
 }
