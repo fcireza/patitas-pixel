@@ -365,13 +365,15 @@ html.fs-lock { overflow: hidden; }
 .game-frame:fullscreen .game-poster, .game-frame.is-fullscreen .game-poster { grid-area: auto; }
 .game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas { grid-area: auto; width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
 /* On its side, where the browser cannot turn the screen (fullscreen.js): the box is as wide as the screen is high, and a quarter turn to the right puts it back over it. */
-.game-frame.is-turned { inset: 0 auto auto 100%; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
+.game-frame.is-turned, .player.is-turned { inset: 0 auto auto 100%; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; }
 .game-frame.is-turned canvas { width: min(100dvh, calc(100vw * 16 / 9)); }
-.game-frame.is-turned .fs-hint { display: none; }
+.is-turned .fs-hint, .player[data-own='retro'] .fs-hint { display: none; }
 .player:fullscreen iframe, .player.is-fullscreen iframe { grid-area: auto; width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
 .player:fullscreen .player-poster, .player.is-fullscreen .player-poster { grid-area: auto; inset: 0; width: min(100vw, calc(100dvh * 4 / 3)); height: min(100dvh, calc(100vw * 3 / 4)); aspect-ratio: auto; border-radius: 0; }
 /* Our own players keep the proportions of each game by themselves, so they get the whole screen. */
 .player[data-own]:fullscreen iframe, .player[data-own].is-fullscreen iframe { width: 100vw; height: 100dvh; aspect-ratio: auto; }
+.player.is-turned iframe { width: min(100dvh, calc(100vw * 4 / 3)); }
+.player[data-own].is-turned iframe { width: 100dvh; height: 100vw; }
 .player:fullscreen figcaption, .player.is-fullscreen figcaption { display: none; }
 
 /* The pause card and the turn-your-phone card: one box over a veil. They cover the window on small screens, where the frame

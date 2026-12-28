@@ -4,7 +4,23 @@ import { cartridge } from '../catalog/retro.js';
 import { download, forget } from './download.js';
 import { PLAYER_FAILED, PLAYER_READY, connect } from './player-messages.js';
 
+const WAKE_MS = 400; // where the browser lets the sound start by itself, it has by then
 const SAVE_EVERY_MS = 5000; // the emulator alone writes the battery save every five minutes, and Stop would lose it
+
+// Safari holds the sound until a touch inside this frame, and again after a call or another app; the engine waits for the sound, so
+// the whole game stands still with its controls on the screen. Any touch wakes it, and while it sleeps a button says so.
+export function keepAwake(win, sound, text) {
+  const doc = win.document;
+  const button = Object.assign(doc.createElement('button'), { type: 'button', className: 'wake', textContent: text, hidden: true });
+  const asleep = () => sound.state !== 'running' && sound.state !== 'closed';
+  const sync = () => { button.hidden = !asleep(); };
+  const wake = () => { if (asleep()) sound.resume().catch(() => {}); };
+  doc.body.append(button);
+  for (const type of ['touchend', 'click', 'keydown']) doc.addEventListener(type, wake, true);
+  sound.addEventListener('statechange', sync);
+  wake();
+  win.setTimeout(sync, WAKE_MS);
+}
 
 export async function playRetro(win) {
   const { tell, play } = connect(win);
@@ -43,6 +59,8 @@ export async function playRetro(win) {
       EJS_backgroundColor: '#000000',
       // Our page has its own fullscreen button; the rest needs servers we do not use.
       EJS_Buttons: { netplay: false, cacheManager: false, fullscreen: false, exitEmulation: false, screenRecord: false },
+      // Its own notice for a held sound has no title ("undefined") and goes away while the game still sleeps; keepAwake() is ours.
+      EJS_ready: () => { win.EJS_emulator.checkStarted = () => {}; },
       EJS_onGameStart: () => {
         errors.disconnect();
         // The emulator shows its touch controls after a touch on its own start button, which nobody presses here.
@@ -50,6 +68,8 @@ export async function playRetro(win) {
         if (win.matchMedia('(pointer: coarse)').matches && emulator?.getSettingValue('virtual-gamepad') !== 'disabled') emulator?.toggleVirtualGamepad(true);
         setTimeout(() => emulator?.menu?.close()); // it opens over the game and its controls at the start
         win.setInterval(() => emulator?.gameManager?.saveSaveFiles(), SAVE_EVERY_MS);
+        const sound = emulator?.Module?.AL?.currentCtx?.audioCtx;
+        if (sound) keepAwake(win, sound, params.get('lang') === 'es' ? 'Tocá para jugar' : 'Tap to play');
         tell(PLAYER_READY);
       },
     });

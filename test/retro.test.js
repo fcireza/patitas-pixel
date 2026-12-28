@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { RETRO, RETRO_CSP, SYSTEMS, cartridge, retroPage, retroSource } from '../src/catalog/retro.js';
-import { playRetro } from '../src/assets/retro.js';
+import { keepAwake, playRetro } from '../src/assets/retro.js';
 import { createCatalog } from '../src/catalog/facade.js';
 
 const games = JSON.parse(await readFile(new URL('../data/games.json', import.meta.url), 'utf8'));
@@ -144,4 +144,30 @@ test('an error of the emulator is reported at once', async () => {
   page.change();
   page.change();
   assert.deepEqual(page.sent, [['player:failed', 'https://site.test']]);
+});
+
+test('a game that the browser holds for its sound says so, and any touch wakes it, also the second time', async () => {
+  const doc = Object.assign(new EventTarget(), { createElement: () => ({}), body: { append: (el) => { doc.button = el; } } });
+  const sound = Object.assign(new EventTarget(), { state: 'suspended', asked: 0, resume() { this.asked += 1; return this.locked ? Promise.reject(new Error('no touch yet')) : Promise.resolve(this.turn('running')); }, turn(state) { this.state = state; this.dispatchEvent(new Event('statechange')); }, locked: true });
+  let later;
+  keepAwake({ document: doc, setTimeout: (fn) => { later = fn; } }, sound, 'Tap');
+  later();
+  assert.deepEqual([doc.button.hidden, doc.button.textContent], [false, 'Tap']);
+  sound.locked = false;
+  doc.dispatchEvent(new Event('touchend'));
+  assert.equal(doc.button.hidden, true);
+  const { asked } = sound;
+  doc.dispatchEvent(new Event('touchend'));
+  assert.equal(sound.asked, asked, 'awake, a touch is only for the game');
+  sound.turn('interrupted'); // a call came in
+  assert.equal(doc.button.hidden, false);
+  doc.dispatchEvent(new Event('click'));
+  assert.equal(doc.button.hidden, true);
+});
+
+test('the notice of the emulator, which has no title, never shows', async () => {
+  const { win } = await run('?game=barbie-game-girl');
+  win.EJS_emulator = { checkStarted: () => assert.fail('the notice opened') };
+  win.EJS_ready();
+  win.EJS_emulator.checkStarted();
 });

@@ -282,7 +282,7 @@ button, so the page says it over the player: a few seconds after Play, or until 
 The Game Boy, Game Boy Advance, Genesis and Game Gear games listed in `src/catalog/retro.js` run in our copy of
 [EmulatorJS](https://emulatorjs.org) (GPL-3.0) with two libretro engines: mGBA (MPL-2.0) and Genesis Plus GX (free for non-commercial
 use only). Each engine is about 1 MB; the Archive's are over 4 MB. The page, `retro/index.html`, works like the Flash one: its own
-CSP, the cartridge from the Internet Archive, and the Archive's player as fallback. Only the `-legacy` engines ship and run (no WebGL2 switch). It adds touch controls on phones. The build
+CSP, the cartridge from the Internet Archive, and the Archive's player as fallback. Only the `-legacy` engines ship and run (no WebGL2 switch). It adds touch controls on phones. The engine stands still while the browser holds the sound (Safari, until a touch and after a call): `keepAwake` in `src/assets/retro.js` wakes it with any touch and shows "Tocá para jugar" meanwhile. The build
 makes EmulatorJS's minified files from the package's sources. PlayStation, MS-DOS, Commodore 64, Atari and MC-10 keep the Archive's player.
 
 ### Catalog (`src/catalog/`)

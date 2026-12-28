@@ -1,3 +1,7 @@
 /* The pages inside a player frame (src/catalog/flash.js and retro.js): the game fills the frame and keeps its proportions. */
 html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+/* On a phone, quick presses must not zoom the page nor long ones select or drag it. */
+html { touch-action: manipulation; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 ruffle-player, #game { display: block; width: 100%; height: 100%; }
+.wake { position: fixed; inset: 0; z-index: 10000; width: 100%; border: 0; background: rgb(0 0 0 / 0.65); color: #fff; font: 700 1.5rem system-ui, sans-serif; }
+.wake[hidden] { display: none; }

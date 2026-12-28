@@ -43,9 +43,10 @@ export function initFullscreen(doc, win, onChange = ignore) {
     }
   };
 
-  // Only the games that ask to turn the phone (they carry the turn card). It follows the phone: turned for real, it needs no help.
+  // Only what is wide: the games that ask to turn the phone (they carry the turn card) and the catalog players, but not the console games,
+  // whose touch controls go under the picture. It follows the phone: turned for real, it needs no help.
   const turn = () => {
-    if (!active?.querySelector('.turn-card')) return;
+    if (!active?.querySelector('.turn-card') && !active?.matches(".player:not([data-own='retro'])")) return;
     const coarse = win.matchMedia?.('(pointer: coarse)').matches;
     active.classList.toggle('is-turned', shouldTurn({ coarse, canLock: typeof orientation?.lock === 'function', mode, width: win.innerWidth, height: win.innerHeight }));
   };

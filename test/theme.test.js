@@ -406,7 +406,7 @@ test('real and simulated fullscreen fit the game by aspect ratio, above the head
   assert.match(rule('.game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas'), /width:\s*min\(100vw, calc\(100dvh \* 16 \/ 9\)\)[^}]*aspect-ratio:\s*16 \/ 9/);
   assert.match(rule('.player:fullscreen iframe, .player.is-fullscreen iframe'), /width:\s*min\(100vw, calc\(100dvh \* 4 \/ 3\)\)[^}]*aspect-ratio:\s*4 \/ 3/);
   assert.match(rule('html.fs-lock'), /overflow:\s*hidden/);
-  const turned = rule('.game-frame.is-turned');
+  const turned = rule('.game-frame.is-turned, .player.is-turned');
   assert.match(turned, /width:\s*100dvh; height:\s*100vw; transform:\s*rotate\(90deg\)/);
   assert.doesNotMatch(css.match(/\.game-frame:fullscreen[^]*?(?=\n\/\* Paw)/)[0].replace(turned, ''), /rotate\(|transform:/);
 });
