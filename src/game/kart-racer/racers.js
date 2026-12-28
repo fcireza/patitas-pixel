@@ -1,4 +1,4 @@
-// Racer factory: the playable characters (the shared pets Barbie, Lula, Milo, Michi and Chapó) and create(), which pairs one
+// Racer factory: the playable characters (the shared pets Barbie, Lula, Milo, Michi and Chapo) and create(), which pairs one
 // with a vehicle taken from the vehicle factory. Mirrors the shape of src/game/characters/factory.js
 // without touching that shared registry (its pickers and renderers are canvas 2D).
 import { vehicles as defaultVehicles } from './vehicles.js';

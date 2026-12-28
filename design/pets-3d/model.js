@@ -1,4 +1,4 @@
-// Barbie, Milo, Lula, Michi and Chapó in 3D, sculpted from their photos: soft shapes (signed distance fields) covered with strands of fur.
+// Barbie, Milo, Lula, Michi and Chapo in 3D, sculpted from their photos: soft shapes (signed distance fields) covered with strands of fur.
 // createDog(THREE, options) -> { group, update(seconds) }. Units: a head is about 2 wide; y is up and the dog looks at +z.
 export const POSES = ['sit', 'lie', 'stand', 'sleep'];
 
@@ -30,7 +30,7 @@ export const DOGS = {
 };
 
 // Michi, a long-haired brown tabby cat: stripes almost black, olive eyes with an upright pupil, a pale muzzle and a bushy tail with a dark tip.
-// Chapó, a German Shepherd: a rusty coat, a black mask that takes in the eyes, a black back, a white spot on the chest and a dark tail tip.
+// Chapo, a German Shepherd: a rusty coat, a black mask that takes in the eyes, a black back, a white spot on the chest and a dark tail tip.
 // ruff: how much longer the hair of the cheeks and the chest is; point: [width, height] of an ear that stands; earInner: the bare skin in it; stripe: the colour of the stripes; saddle: of the back, mask and ears.
 Object.assign(DOGS, {
   michi: {
@@ -537,7 +537,7 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const b = wave3(p, 2.0, 5.2) + 0.5 * wave3(p, 5.1, 0.4);
     return V.mix(V.mix([0.88, 0.5, 0.68], TEAL, smooth(0.15, 0.95, a) * 0.85), PINK, smooth(0.3, 1.0, b) * 0.9);
   };
-  // Michi's bars go round the legs and the trunk; Chapó's black back is what is behind when he sits and above in the other poses
+  // Michi's bars go round the legs and the trunk; Chapo's black back is what is behind when he sits and above in the other poses
   const bars = (p, s) => {
     if (s.fur.kind === 'paw') return 0;
     const wobble = 0.5 * wave3(p, 2.6, 3);

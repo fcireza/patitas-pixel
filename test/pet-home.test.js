@@ -1517,7 +1517,7 @@ test('rig: the wash pose shakes the head and shimmers with drops; no other pose 
 });
 
 // ---- strings: gendered Spanish ----
-test('genderOf: Milo and Chapó are male dogs, Barbie, Lula and Michi (and anything else) are female', () => {
+test('genderOf: Milo and Chapo are male dogs, Barbie, Lula and Michi (and anything else) are female', () => {
   for (const dog of ['milo', 'chapo']) assert.equal(petStrings.genderOf(dog), 'm', dog);
   for (const dog of ['barbie', 'lula', 'michi', 'rufo', undefined, null, 5]) assert.equal(petStrings.genderOf(dog), 'f', String(dog));
 });
@@ -1561,7 +1561,7 @@ test('the first stage of a cat is a kitten; dogs stay puppies', () => {
   assert.equal(petStrings.forSpecies(petStrings.localize(petStrings.es.game, 'm'), 'cat').stages.cachorra, 'gatito');
   assert.deepEqual([word('es', 'lula', 'dog'), word('es', 'milo', 'dog'), word('en', 'lula', 'dog')], ['cachorra', 'cachorro', 'puppy']);
   assert.equal(DEFAULT_NAMES.michi, 'Michi');
-  assert.equal(DEFAULT_NAMES.chapo, 'Chapó');
+  assert.equal(DEFAULT_NAMES.chapo, 'Chapo');
   const main = readFileSync(new URL('../src/game/pet-home/main.js', import.meta.url), 'utf8');
   assert.match(main, /forSpecies\(localize\(rawStrings, genderOf\(state\.dog\)\), characters\.get\(state\.dog\)\.species\)/);
 });
@@ -3226,7 +3226,7 @@ test('a tab knows when another one saved the pet, and nothing else counts as a c
   assert.equal(createSave(null).changed(now), false);
 });
 
-test('rig: closed eyes have the colour of the fur around them: Chapó a dark lid with a light line, the others their fur and a dark line', async () => {
+test('rig: closed eyes have the colour of the fur around them: Chapo a dark lid with a light line, the others their fur and a dark line', async () => {
   const { characters } = await import('../src/game/characters/index.js');
   const inks = (dog) => { // every plain colour the sleeping drawing uses
     const seen = new Set();

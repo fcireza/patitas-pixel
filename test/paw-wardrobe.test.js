@@ -133,12 +133,12 @@ test('dog labels come from the character definitions, not from the strings', () 
   for (const { game } of [es, en]) assert.equal(Object.hasOwn(game, 'dogs'), false);
 });
 
-test('texts that list the dogs name Barbie, Lula, Milo, Michi and Chapó', () => {
-  assert.match(es.card, /Barbie, Lula, Milo, Michi y Chapó/);
-  assert.match(es.howTo, /Barbie, Lula, Milo, Michi o Chapó/);
-  assert.match(en.card, /Barbie, Lula, Milo, Michi and Chapó/);
-  assert.match(en.howTo, /Barbie, Lula, Milo, Michi or Chapó/);
-  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.name.es), ['Barbie', 'Lula', 'Milo', 'Michi', 'Chapó']);
+test('texts that list the dogs name Barbie, Lula, Milo, Michi and Chapo', () => {
+  assert.match(es.card, /Barbie, Lula, Milo, Michi y Chapo/);
+  assert.match(es.howTo, /Barbie, Lula, Milo, Michi o Chapo/);
+  assert.match(en.card, /Barbie, Lula, Milo, Michi and Chapo/);
+  assert.match(en.howTo, /Barbie, Lula, Milo, Michi or Chapo/);
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.name.es), ['Barbie', 'Lula', 'Milo', 'Michi', 'Chapo']);
 });
 
 test('milo can be selected, edited, saved and loaded with his own look', () => {

@@ -1,4 +1,4 @@
-// The numbers of Chapó's sheet (src/assets/pets/chapo.webp). Both are made by design/pets-3d/atlas.html: do not edit by hand.
+// The numbers of Chapo's sheet (src/assets/pets/chapo.webp). Both are made by design/pets-3d/atlas.html: do not edit by hand.
 // What each one means is in barbie-art.js.
 export const ART = {
   cell: 576,

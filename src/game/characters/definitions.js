@@ -36,7 +36,7 @@ const DEFINITIONS = [
     .parts({ bow: 'tie', ears: 'pointed', tail: 'long', face: 'tabby' })
     .defaultLook(lookOf('gold')),
   dog('chapo')
-    .name({ es: 'Chapó', en: 'Chapó' })
+    .name({ es: 'Chapo', en: 'Chapo' })
     .description({ es: 'Pastor alemán, grandote', en: 'Big German Shepherd' })
     .palette({ fur: '#c07a3c', hi: '#e2a765', shade: '#8a5122', ear: '#3a302c', earShade: '#231d1b', earInner: '#6d564b', paw: '#d3a26c', saddle: '#38302d', saddleHi: '#5d514b', saddleShade: '#1e1918', lid: '#2c2523', lidLine: '#c08a6a', bow: '#ff6a4a', eye: '#8a5426', blush: '255,140,110', glow: '255,205,140', rim: 'rgba(80,46,22,0.55)' })
     .parts({ bow: 'tie', ears: 'pointed', tail: 'plume', face: 'masked' })

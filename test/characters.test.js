@@ -102,7 +102,7 @@ test('default characters: five players then five creatures with the S4 data', ()
   assert.deepEqual(characters.get('lula').description, { es: 'Casi maltés, de pelo negro', en: 'Maltese-like, with black hair' });
   assert.deepEqual(characters.get('michi').description, { es: 'Gatita atigrada, de pelo largo', en: 'Long-haired tabby cat' });
   assert.equal(characters.get('michi').scale, 1);
-  assert.deepEqual(characters.get('chapo').name, { es: 'Chapó', en: 'Chapó' });
+  assert.deepEqual(characters.get('chapo').name, { es: 'Chapo', en: 'Chapo' });
   assert.deepEqual(characters.get('chapo').description, { es: 'Pastor alemán, grandote', en: 'Big German Shepherd' });
   assert.equal(characters.get('chapo').scale, 2);
   assert.equal(characters.get('barbie').parts.bow, 'topknot');
@@ -118,7 +118,7 @@ test('every default character draws through its registered renderer', () => {
   for (const c of characters.list()) assert.doesNotThrow(() => characters.draw(ctx, c.id, 100, 100, 40, 0.3));
 });
 
-test('to be chosen, Barbie and Lula are alike, Michi is a little smaller, Milo is bigger and Chapó the biggest', () => {
+test('to be chosen, Barbie and Lula are alike, Michi is a little smaller, Milo is bigger and Chapo the biggest', () => {
   const tall = Object.fromEntries(characters.list({ role: 'player' }).map((c) => [c.id, standing(c.id)]));
   assert.equal(tall.barbie, tall.lula);
   assert.ok(tall.michi < tall.barbie && tall.michi > tall.barbie * 0.8);

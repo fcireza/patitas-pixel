@@ -35,7 +35,7 @@ test('the vehicle builder validates its stats', () => {
   assert.throws(() => base().build(), /stats/);
 });
 
-test('the racers are the shared pets Barbie, Lula, Milo, Michi and Chapó, named and coloured from them', () => {
+test('the racers are the shared pets Barbie, Lula, Milo, Michi and Chapo, named and coloured from them', () => {
   const pets = characters.list({ role: 'player' }).map((c) => c.id);
   assert.deepEqual(pets, ['barbie', 'lula', 'milo', 'michi', 'chapo']);
   assert.deepEqual(racers.list().map((r) => r.id), pets);

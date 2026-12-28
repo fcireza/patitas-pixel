@@ -1,4 +1,4 @@
-// How tall a pet stands next to the others where they are shown to be chosen: Barbie and Lula are alike, Michi a little smaller, Milo bigger and Chapó, a
+// How tall a pet stands next to the others where they are shown to be chosen: Barbie and Lula are alike, Michi a little smaller, Milo bigger and Chapo, a
 // German Shepherd, the biggest. Only for the eye: `scale` (definitions.js) is the size in play.
 const STATURES = { michi: 0.88, milo: 1.3, chapo: 1.55 }; // the others, 1
 const TALLEST = Math.max(...Object.values(STATURES));
