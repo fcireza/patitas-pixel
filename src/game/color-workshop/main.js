@@ -452,14 +452,14 @@ function start() {
   // What a point on the canvas hits in the workshop; targets grow to 44 CSS px on small screens.
   const hitAt = (e) => {
     const p = toCanvas(e);
-    const scale = canvas.getBoundingClientRect().width / W;
+    const scale = canvas.clientWidth / W;
     const pot = pickPot(p, POT_HIT, Math.max(POT_R + 14, touchSize(POT_R * 2, scale) / 2));
     if (pot) return pot;
     if (g.screen === 'play' && hitChangePup('play', p, scale)) return 'change';
     return inside(p, hitRect(BTN_MIX, scale)) ? 'mix' : inside(p, hitRect(BTN_EMPTY, scale)) ? 'empty' : null;
   };
   canvas.addEventListener('pointermove', (e) => {
-    const onWon = g.screen === 'won' && hitChangePup('won', toCanvas(e), canvas.getBoundingClientRect().width / W);
+    const onWon = g.screen === 'won' && hitChangePup('won', toCanvas(e), canvas.clientWidth / W);
     g.hover = g.screen === 'play' && !isPaused() && e.pointerType !== 'touch' ? hitAt(e) : onWon && e.pointerType !== 'touch' ? 'change' : null;
     canvas.style.cursor = g.hover ? 'pointer' : '';
   });
@@ -478,7 +478,7 @@ function start() {
       else if (hit === 'empty') doEmpty();
       else if (hit === 'change') toSelect();
     } else if (waiting()) return;
-    else if (hitChangePup('won', p, canvas.getBoundingClientRect().width / W)) toSelect();
+    else if (hitChangePup('won', p, canvas.clientWidth / W)) toSelect();
     else pickDog();
   });
 

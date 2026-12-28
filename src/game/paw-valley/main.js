@@ -433,8 +433,8 @@ function start() {
     if (view.paused) { view.paused = false; binding.sync(); return; }
     if (view.gs.dialogue) { interact(); return; }
     const near = nearbyCreature(view.gs);
-    if (near && hitPrompt(near, p, canvas.getBoundingClientRect().width)) { interact(); return; } // the pill is a tap target too
-    const reach = tapRadius(canvas.getBoundingClientRect().width); // at least a 44 CSS px target
+    if (near && hitPrompt(near, p, canvas.clientWidth)) { interact(); return; } // the pill is a tap target too
+    const reach = tapRadius(canvas.clientWidth); // at least a 44 CSS px target
     const id = QUEST_IDS.find((q) => Math.hypot(p.x - CREATURES[q].x, p.y - CREATURES[q].y) < reach);
     if (id) {
       if (nearbyCreature(view.gs) === id) interact();

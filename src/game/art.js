@@ -3,6 +3,7 @@
 // Rule of thumb: whatever needs gradients or blur is painted once through a baker and blitted every frame.
 import { mix, circle, ellipse, stops, glow, sparkle } from './dog.js';
 import { characters } from './characters/index.js';
+import { uprightPoint, uprightRect } from './turned.js';
 
 export const LOGICAL_W = 960;
 export const LOGICAL_H = 540;
@@ -39,8 +40,9 @@ export function fitCanvas(canvas, ctx, dpr = globalThis.devicePixelRatio || 1, w
 
 // Where a pointer event falls on the canvas, in logical units.
 export function pointOn(canvas, e) {
-  const rect = canvas.getBoundingClientRect();
-  return { x: ((e.clientX - rect.left) / rect.width) * LOGICAL_W, y: ((e.clientY - rect.top) / rect.height) * LOGICAL_H };
+  const rect = uprightRect(canvas);
+  const p = uprightPoint(canvas, e);
+  return { x: ((p.x - rect.left) / rect.width) * LOGICAL_W, y: ((p.y - rect.top) / rect.height) * LOGICAL_H };
 }
 
 // A text size that can be read where the canvas is small: it grows, by a third at most, up to 11 CSS px.

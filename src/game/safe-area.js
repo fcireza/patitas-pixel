@@ -1,5 +1,7 @@
 // Keeps canvas HUD text clear of the page's pause and fullscreen buttons, which float over the canvas's top-right.
 // No DOM at import time: reservedRight is pure; measureReserve only touches the nodes it is given.
+import { uprightRect } from './turned.js';
+
 const MAX_SHARE = 0.4; // a small phone must still have a usable HUD
 
 // Canvas units, from the right edge, to keep free of HUD text. All inputs but canvasW are CSS pixels.
@@ -23,11 +25,11 @@ export function overlapsCanvas(button, canvas) {
 // Reads the page buttons inside `container` and returns the strip to keep free, in canvas units.
 // Only buttons that overlap the canvas count: in the bar above it (small screens) the reserve is 0.
 export function measureReserve(container, canvas) {
-  const rect = canvas.getBoundingClientRect();
+  const rect = uprightRect(canvas);
   const lefts = ['.pause-toggle', '.fs-toggle']
     .map((selector) => container.querySelector(selector))
     .filter(Boolean)
-    .map((el) => el.getBoundingClientRect())
+    .map(uprightRect)
     .filter((r) => overlapsCanvas(r, rect))
     .map((r) => r.left);
   return reservedRight({
@@ -51,8 +53,9 @@ export function reservedBottom({ canvasH, clientH, canvasTop, stripTop, margin =
 
 // Reads `.game-controls` inside `container`; only a strip that overlaps the canvas counts (on small screens it sits below it).
 export function measureReserveBottom(container, canvas) {
-  const rect = canvas.getBoundingClientRect();
-  const strip = container.querySelector('.game-controls')?.getBoundingClientRect();
+  const rect = uprightRect(canvas);
+  const controls = container.querySelector('.game-controls');
+  const strip = controls && uprightRect(controls);
   return reservedBottom({
     canvasH: canvas.logicalHeight ?? canvas.height,
     clientH: rect.height,

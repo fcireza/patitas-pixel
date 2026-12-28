@@ -15,6 +15,7 @@ import { standing } from './characters/stature.js';
 import { ellipse } from './dog.js';
 import { loadLooks, getStorage } from './look.js';
 import { reducedMotion } from './feel.js';
+import { uprightPoint } from './turned.js';
 
 const PLAYERS = characters.list({ role: 'player' });
 export const PETS = PLAYERS.map((p) => p.id);
@@ -84,11 +85,12 @@ export function createPetPicker({ root, canvas, onChange, onPick, turns: turning
     image.decode().then(() => { turns.set(id, image); helloAt = performance.now(); showHint(); }, () => {});
   };
 
-  if (turning.length) view.addEventListener('pointerdown', (e) => { finger = { id: e.pointerId, x: e.clientX }; helloAt = 0; view.setPointerCapture?.(e.pointerId); });
+  if (turning.length) view.addEventListener('pointerdown', (e) => { finger = { id: e.pointerId, x: uprightPoint(view, e).x }; helloAt = 0; view.setPointerCapture?.(e.pointerId); });
   view.addEventListener('pointermove', (e) => {
     if (finger?.id !== e.pointerId) return;
-    angle += ((e.clientX - finger.x) / view.clientWidth) * Math.PI * 1.3;
-    finger.x = e.clientX;
+    const { x } = uprightPoint(view, e);
+    angle += ((x - finger.x) / view.clientWidth) * Math.PI * 1.3;
+    finger.x = x;
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(type, (e) => { if (finger?.id === e.pointerId) finger = null; });
 

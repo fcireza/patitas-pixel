@@ -1,5 +1,5 @@
 // How an original game starts on a phone. They are drawn 16:9, so they need the whole width of a phone on its side.
-const PHONE = 500; // CSS px: no tablet has a shorter side this small
+export const PHONE = 500; // CSS px: no tablet has a shorter side this small
 
 // 'turn': ask to turn the phone first; 'fullscreen': already sideways, use the whole screen; 'plain': start in the page.
 export function startMode({ coarse, width, height }) {

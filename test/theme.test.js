@@ -394,7 +394,7 @@ test('the fullscreen toggle is a 44px icon button in the top-right corner with t
   }
 });
 
-test('real and simulated fullscreen fit the game by aspect ratio, above the header, with no rotation (S5)', () => {
+test('real and simulated fullscreen fit the game by aspect ratio, above the header, and turn it only where the browser cannot (S5)', () => {
   const fit = rule('.game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen');
   assert.match(fit, /position:\s*fixed/);
   assert.match(fit, /inset:\s*0/);
@@ -406,7 +406,9 @@ test('real and simulated fullscreen fit the game by aspect ratio, above the head
   assert.match(rule('.game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas'), /width:\s*min\(100vw, calc\(100dvh \* 16 \/ 9\)\)[^}]*aspect-ratio:\s*16 \/ 9/);
   assert.match(rule('.player:fullscreen iframe, .player.is-fullscreen iframe'), /width:\s*min\(100vw, calc\(100dvh \* 4 \/ 3\)\)[^}]*aspect-ratio:\s*4 \/ 3/);
   assert.match(rule('html.fs-lock'), /overflow:\s*hidden/);
-  assert.doesNotMatch(css.match(/\.game-frame:fullscreen[^]*?(?=\n\/\* Paw)/)[0], /rotate\(|transform/);
+  const turned = rule('.game-frame.is-turned');
+  assert.match(turned, /width:\s*100dvh; height:\s*100vw; transform:\s*rotate\(90deg\)/);
+  assert.doesNotMatch(css.match(/\.game-frame:fullscreen[^]*?(?=\n\/\* Paw)/)[0].replace(turned, ''), /rotate\(|transform:/);
 });
 
 test('the in-game rotate hint shows only in fullscreen on narrow portrait screens (S5)', () => {

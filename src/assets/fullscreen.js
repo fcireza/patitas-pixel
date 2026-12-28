@@ -1,12 +1,18 @@
 // Fullscreen toggle of every game (S5). Pure decisions first (unit-tested), then the page wiring.
 // Native: the Fullscreen API on the container (the .game-frame or the figure.player), so the button stays visible.
 // Simulated (iPhone Safari has no element fullscreen): the container is fixed over the viewport by CSS (.is-fullscreen)
-// and the page scroll is locked (html.fs-lock). Never rotates with CSS: the canvas pointer mapping must stay true.
+// and the page scroll is locked (html.fs-lock). Where the screen cannot be turned either, a game on a phone held upright is laid on its
+// side with CSS (.is-turned); src/game/turned.js keeps what the games read from the page true.
+
+import { PHONE } from './turn-card.js';
 
 export const chooseMode = ({ hasApi }) => (hasApi ? 'native' : 'simulated');
 // S6: one Esc = one action. In simulated fullscreen Esc only exits it; the game's own Esc/pause never sees it.
 export const shouldSwallowEscape = ({ key, mode, active }) => key === 'Escape' && mode === 'simulated' && Boolean(active);
 export const shouldLockOrientation = ({ coarse, canLock }) => Boolean(coarse && canLock);
+
+// A phone held upright, in a browser that cannot turn the screen: no lock, or no real fullscreen, which the lock needs.
+export const shouldTurn = ({ coarse, canLock, mode, width, height }) => Boolean(coarse && height > width && width < PHONE && (mode === 'simulated' || !canLock));
 
 const requestOf = (el) => el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
 const exitOf = (doc) => (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.bind(doc);
@@ -37,14 +43,23 @@ export function initFullscreen(doc, win, onChange = ignore) {
     }
   };
 
+  // Only the games that ask to turn the phone (they carry the turn card). It follows the phone: turned for real, it needs no help.
+  const turn = () => {
+    if (!active?.querySelector('.turn-card')) return;
+    const coarse = win.matchMedia?.('(pointer: coarse)').matches;
+    active.classList.toggle('is-turned', shouldTurn({ coarse, canLock: typeof orientation?.lock === 'function', mode, width: win.innerWidth, height: win.innerHeight }));
+  };
+
   function show(container, on) {
     container.classList.toggle('is-fullscreen', on);
+    if (!on) container.classList.remove('is-turned');
     root.classList.toggle('fs-lock', on && mode === 'simulated');
     const button = container.querySelector(':scope > .fs-toggle');
     button.setAttribute('aria-pressed', String(on));
     button.setAttribute('aria-label', on ? button.dataset.exit : button.dataset.enter);
     active = on ? container : null;
     if (!on) mode = null;
+    turn();
     onChange();
   }
 
@@ -83,6 +98,7 @@ export function initFullscreen(doc, win, onChange = ignore) {
   });
   doc.addEventListener('fullscreenchange', sync);
   doc.addEventListener('webkitfullscreenchange', sync);
+  win.addEventListener('resize', turn);
   // Capture phase: runs before the game's own keydown handlers.
   doc.addEventListener(
     'keydown',
