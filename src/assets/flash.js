@@ -4,6 +4,7 @@
 import { swfUrl } from '../catalog/flash.js';
 import { download, forget } from './download.js';
 import { PLAYER_FAILED, PLAYER_READY, connect } from './player-messages.js';
+import { needsBox, writeInBox } from './writing.js';
 
 // ruffle.js runs after this script, so that the movie is asked for first.
 const ruffleOf = (win) => new Promise((resolve) => {
@@ -13,21 +14,6 @@ const ruffleOf = (win) => new Promise((resolve) => {
   script.addEventListener('load', now);
   script.addEventListener('error', () => resolve(null));
 });
-
-// Ruffle opens the keyboard of a phone by giving the focus to a hidden field when the finger goes down on a text. Safari then takes the
-// end of that same touch for a click on the game, which moves the focus and closes the keyboard at once. While the field has the focus the
-// touch ends there, and the field asks again: only the end of a touch lets a page open the keyboard. Ruffle itself listens to the pointer.
-export function keepKeyboard(player) {
-  const field = () => (player.shadowRoot?.activeElement?.id === 'virtual-keyboard' ? player.shadowRoot.activeElement : null);
-  player.addEventListener('touchend', (event) => {
-    const input = field();
-    if (!input) return;
-    if (event.cancelable) event.preventDefault();
-    input.style.setProperty('-webkit-user-select', 'text'); // Safari does not write in a field that cannot be selected
-    input.style.setProperty('font-size', '16px'); // and zooms into a smaller one
-    input.focus({ preventScroll: true });
-  });
-}
 
 export async function playFlash(win) {
   const { tell, play } = connect(win);
@@ -42,9 +28,9 @@ export async function playFlash(win) {
     await play;
     const player = ruffle.createPlayer();
     player.addEventListener('loadeddata', () => tell(PLAYER_READY), { once: true });
-    win.addEventListener('focus', () => { if (win.document.activeElement !== player) player.focus(); }); // not from its own text field
-    keepKeyboard(player);
+    win.addEventListener('focus', () => { if ((win.document.activeElement ?? win.document.body) === win.document.body) player.focus(); }); // never from a field being written
     win.document.body.append(player);
+    if (needsBox(win.navigator)) writeInBox(win, player, win.parent.document.documentElement.lang);
     // `base`: the other movies and data of a game sit next to its main movie, not next to this page.
     await player.ruffle().load({
       data, swfFileName: decodeURIComponent(url.split('/').at(-1)), base: new URL('.', url).href, autoplay: 'on', unmuteOverlay: 'hidden', splashScreen: false, letterbox: 'on', backgroundColor: '#000000',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { FLASH, FLASH_CSP, flashPage, flashSource, swfUrl } from '../src/catalog/flash.js';
 import { download } from '../src/assets/download.js';
-import { keepKeyboard, playFlash } from '../src/assets/flash.js';
+import { playFlash } from '../src/assets/flash.js';
 import { initGameLauncher } from '../src/assets/game-launcher.js';
 import { createCatalog } from '../src/catalog/facade.js';
 import { retroPage } from '../src/catalog/retro.js';
@@ -274,22 +274,7 @@ test('a Flash game that never answers goes to the Archive player, but one that i
   assert.equal(running.iframe.src, 'flash/?game=a');
 });
 
-test('the touch that opens the keyboard of a phone does not close it, and any other touch is left alone', () => {
-  const asked = [];
-  const field = { id: 'virtual-keyboard', style: { setProperty() {} }, focus: () => asked.push('field') };
-  const player = Object.assign(new EventTarget(), { shadowRoot: { activeElement: null } });
-  keepKeyboard(player);
-  const lift = () => { const event = new Event('touchend', { cancelable: true }); player.dispatchEvent(event); return event.defaultPrevented; };
-  assert.equal(lift(), false, 'no text is being written');
-  player.shadowRoot.activeElement = { id: 'container' };
-  assert.equal(lift(), false);
-  assert.deepEqual(asked, []);
-  player.shadowRoot.activeElement = field;
-  assert.equal(lift(), true, 'the click that would take the focus never comes');
-  assert.deepEqual(asked, ['field'], 'and the field asks for the keyboard inside the touch');
-});
-
-test('the focus of the frame goes to the game, but is not taken from its own text field', async () => {
+test('the focus of the frame goes to the game, but is not taken from a field being written', async () => {
   let focused = 0;
   const player = Object.assign(new EventTarget(), { focus() { focused += 1; }, ruffle: () => ({ load: async () => {} }) });
   const win = Object.assign(new EventTarget(), {
@@ -301,7 +286,7 @@ test('the focus of the frame goes to the game, but is not taken from its own tex
   await played;
   win.dispatchEvent(new Event('focus'));
   assert.equal(focused, 1);
-  win.document.activeElement = player; // also when the field inside it has the focus
+  win.document.activeElement = {}; // a field of the game, or the box to write in it
   win.dispatchEvent(new Event('focus'));
   assert.equal(focused, 1);
 });

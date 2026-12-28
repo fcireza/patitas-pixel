@@ -5,3 +5,8 @@ html { touch-action: manipulation; overscroll-behavior: none; -webkit-touch-call
 ruffle-player, #game { display: block; width: 100%; height: 100%; }
 .wake { position: fixed; inset: 0; z-index: 10000; width: 100%; border: 0; background: rgb(0 0 0 / 0.65); color: #fff; font: 700 1.5rem system-ui, sans-serif; }
 .wake[hidden] { display: none; }
+/* The box to write in a Flash game (writing.js). Under the page's Stop button, and at the left: with the game on its side, that is what the keyboard leaves in sight. 16px, or Safari zooms in. */
+.write { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: flex-start; gap: 0.5rem; box-sizing: border-box; padding: 3.75rem 0.5rem 0.5rem; background: rgb(0 0 0 / 0.55); }
+.write[hidden] { display: none; }
+.write input { box-sizing: border-box; width: 12.5rem; min-width: 0; height: 48px; padding: 0 0.75rem; border: 3px solid #c5167a; border-radius: 12px; background: #fff; color: #2b1542; font: 16px system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
+.write button { height: 48px; padding: 0 1rem; border: 0; border-radius: 12px; background: #c5167a; color: #fff; font: 700 16px system-ui, sans-serif; }
