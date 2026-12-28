@@ -32,13 +32,13 @@ test('the strips under the page controls measure the same turned', () => {
 });
 
 test('the game is laid on its side only on a phone held upright whose browser cannot turn the screen', () => {
-  const iphone = { coarse: true, canLock: false, mode: 'simulated', width: 390, height: 664 };
+  const iphone = { coarse: true, canLock: false, mode: 'simulated', upright: true, width: 390 };
   assert.equal(shouldTurn(iphone), true);
   assert.equal(shouldTurn({ ...iphone, mode: 'native' }), true, 'fullscreen, but no lock');
   assert.equal(shouldTurn({ ...iphone, canLock: true }), true, 'the lock needs the real fullscreen');
   assert.equal(shouldTurn({ ...iphone, canLock: true, mode: 'native' }), false, 'Android turns the screen itself');
-  assert.equal(shouldTurn({ ...iphone, width: 750, height: 340 }), false, 'already on its side');
-  assert.equal(shouldTurn({ ...iphone, width: 820, height: 1180 }), false, 'a tablet');
+  assert.equal(shouldTurn({ ...iphone, upright: false, width: 750 }), false, 'already on its side');
+  assert.equal(shouldTurn({ ...iphone, width: 820 }), false, 'a tablet');
   assert.equal(shouldTurn({ ...iphone, coarse: false }), false, 'a narrow window on a computer');
 });
 

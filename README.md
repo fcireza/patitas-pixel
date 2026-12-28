@@ -277,6 +277,8 @@ it: games made of several files may not work.
 `src/catalog/notes.js` corrects the platform of an item and puts a note over its player, by the id of the game. The Archive's own player waits for a press on its power
 button, so the page says it over the player: a few seconds after Play, or until somebody presses inside when it got ready by itself.
 
+On a phone, a text of a game opens the keyboard through a hidden field of Ruffle; `keepKeyboard` in `src/assets/flash.js` keeps Safari from closing it with the end of the same touch.
+
 ### Console games in our own EmulatorJS
 
 The Game Boy, Game Boy Advance, Genesis and Game Gear games listed in `src/catalog/retro.js` run in our copy of

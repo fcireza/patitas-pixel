@@ -12,7 +12,7 @@ export const shouldSwallowEscape = ({ key, mode, active }) => key === 'Escape' &
 export const shouldLockOrientation = ({ coarse, canLock }) => Boolean(coarse && canLock);
 
 // A phone held upright, in a browser that cannot turn the screen: no lock, or no real fullscreen, which the lock needs.
-export const shouldTurn = ({ coarse, canLock, mode, width, height }) => Boolean(coarse && height > width && width < PHONE && (mode === 'simulated' || !canLock));
+export const shouldTurn = ({ coarse, canLock, mode, upright, width }) => Boolean(coarse && upright && width < PHONE && (mode === 'simulated' || !canLock));
 
 const requestOf = (el) => el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
 const exitOf = (doc) => (doc.exitFullscreen ?? doc.webkitExitFullscreen)?.bind(doc);
@@ -48,7 +48,8 @@ export function initFullscreen(doc, win, onChange = ignore) {
   const turn = () => {
     if (!active?.querySelector('.turn-card') && !active?.matches(".player:not([data-own='retro'])")) return;
     const coarse = win.matchMedia?.('(pointer: coarse)').matches;
-    active.classList.toggle('is-turned', shouldTurn({ coarse, canLock: typeof orientation?.lock === 'function', mode, width: win.innerWidth, height: win.innerHeight }));
+    const upright = win.matchMedia?.('(orientation: portrait)').matches; // not from the height, which the keyboard takes
+    active.classList.toggle('is-turned', shouldTurn({ coarse, canLock: typeof orientation?.lock === 'function', mode, upright, width: win.innerWidth }));
   };
 
   function show(container, on) {
